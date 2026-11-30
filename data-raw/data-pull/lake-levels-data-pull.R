@@ -13,22 +13,65 @@ start_date <- as.Date("1995-01-01")
 end_date   <- as.Date("2025-12-31")
 
 #### usgs lake water surface data ----
-ukl_levels_1 <- dataRetrieval::readNWISdv(11505900, parameterCd = "72275", start_date , end_date)
+# --- original NWIS pull (readNWISdv) - kept commented out to compare outcomes ---
+# ukl_levels_1 <- dataRetrieval::readNWISdv(11505900, parameterCd = "72275", start_date , end_date)
+#
+# ukl_levels_2 <- dataRetrieval::readNWISdv(11504300, parameterCd = "72275", start_date , end_date)
+#
+# ukl_levels_3 <- dataRetrieval::readNWISdv(11505800, parameterCd = "72275", start_date , end_date)
+#
+# ukl_levels_4 <- dataRetrieval::readNWISdv(11507001, parameterCd = "72275", start_date , end_date)
+#
+# water_level_data <- bind_rows(ukl_levels_1, ukl_levels_2, ukl_levels_3, ukl_levels_4)
 
-ukl_levels_2 <- dataRetrieval::readNWISdv(11504300, parameterCd = "72275", start_date , end_date)
+# --- New USGS Water Data API (read_waterdata_daily) ---
+# Only 4 gages, so a single request is enough (no batching needed). Site ids need
+# the "USGS-" prefix, dates go in one `time` argument as "start/end", and
+# skipGeometry = TRUE returns a plain data frame. Reshaped to the NWIS column
+# names that lake-level-process-data.R uses (agency_cd, site_no, date,
+# x_72275_00003, x_72275_00003_cd), so the processing script is unchanged.
+usgs_gages <- c("11505900", "11504300", "11505800", "11507001")
 
-ukl_levels_3 <- dataRetrieval::readNWISdv(11505800, parameterCd = "72275", start_date , end_date)
-
-ukl_levels_4 <- dataRetrieval::readNWISdv(11507001, parameterCd = "72275", start_date , end_date)
-
-water_level_data <- bind_rows(ukl_levels_1, ukl_levels_2, ukl_levels_3, ukl_levels_4)
+water_level_data <- dataRetrieval::read_waterdata_daily(
+  monitoring_location_id = paste0("USGS-", usgs_gages),
+  parameter_code = "72275",
+  statistic_id = "00003",   # daily mean (NWIS default statCd)
+  time = paste(start_date, end_date, sep = "/"),
+  skipGeometry = TRUE) |>
+  transmute(
+    agency_cd = "USGS",
+    site_no = str_remove(monitoring_location_id, "^USGS-"),
+    date = as.Date(time),
+    x_72275_00003 = as.numeric(value),    # daily mean lake surface elevation
+    x_72275_00003_cd = approval_status    # new API gives "Approved"/"Provisional" words (NWIS: A/P)
+  ) |>
+  arrange(site_no, date) |>
+  glimpse()
 
 
 #### gage data ----
-usgs_gages <- c("11505900", "11504300", "11505800", "11507001")
+# --- original NWIS pull - kept commented out to compare outcomes ---
+# water_level_gage_data <- readNWISsite(usgs_gages)
 
-
-water_level_gage_data <- readNWISsite(usgs_gages)
+# --- New USGS Water Data API ---
+# usgs_gages are bare site numbers here, so the "USGS-" prefix is added. Geometry
+# is kept because the new service has no lat/long columns - coordinates are
+# extracted from it, then geometry is dropped. Columns renamed to the NWIS names
+# used by lake-level-process-data.R (agency_cd, site_no, station_nm, dec_lat_va,
+# dec_long_va, huc_cd).
+water_level_gage_data <- dataRetrieval::read_waterdata_monitoring_location(
+  monitoring_location_id = paste0("USGS-", usgs_gages)) |>
+  sf::st_transform(4326) |>
+  mutate(dec_long_va = sf::st_coordinates(geometry)[, 1],
+         dec_lat_va  = sf::st_coordinates(geometry)[, 2]) |>
+  sf::st_drop_geometry() |>
+  rename(agency_cd  = agency_code,
+         site_no    = monitoring_location_number,
+         station_nm = monitoring_location_name,
+         huc_cd     = hydrologic_unit_code) |>
+  # new API returns the 12-digit HUC; NWIS (and the processing script's huc8
+  # column) use the 8-digit HUC
+  mutate(huc_cd = substr(huc_cd, 1, 8))
 
 
 #  USBR data----
