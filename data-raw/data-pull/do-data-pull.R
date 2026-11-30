@@ -27,7 +27,7 @@ wqx_do_data <- readWQPdata(huc = huc_code,
 # temperature-data-pull.R's own wqx_gage_data pulls. Pulled here directly
 # rather than assumed to already exist from one of those other scripts
 # having run first in the same session (do-process-data.R depends on this).
-wqx_gage_data <- whatWQPsites(huc = huc_code)
+# wqx_gage_data <- whatWQPsites(huc = huc_code)
 
 ### USGS data pull -----
 #### do data pull----
@@ -44,14 +44,23 @@ klamath_hucs_2 <- c("18010211", "18010212")  # Remaining HUC-8 codes
 # calls return every USGS site of any kind in these 12 HUC8s (~2,824 sites,
 # most with no DO data at all), and the per-site pull below would waste a
 # network round-trip on each one; filtering drops that to ~466 sites.
-klamath_sites_1 <- whatNWISsites(huc = klamath_hucs_1, parameterCd = "00300")
-klamath_sites_2 <- whatNWISsites(huc = klamath_hucs_2, parameterCd = "00300")
+klamath_sites_1 <- read_waterdata_ts_meta(hydrologic_unit_code = klamath_hucs_1, parameter_code = "00300") |>
+  sf::st_transform(4326) |>
+  mutate(dec_long_va = sf::st_coordinates(geometry)[, 1],
+         dec_lat_va  = sf::st_coordinates(geometry)[, 2]) |>
+  st_drop_geometry()
+
+klamath_sites_2 <- read_waterdata_ts_meta(hydrologic_unit_code = klamath_hucs_2, parameter_code = "00300") |>
+  sf::st_transform(4326) |>
+  mutate(dec_long_va = sf::st_coordinates(geometry)[, 1],
+         dec_lat_va  = sf::st_coordinates(geometry)[, 2]) |>
+  st_drop_geometry()
 
 # Combine both datasets
 klamath_sites <- bind_rows(klamath_sites_1, klamath_sites_2)
 
 # Extract unique site numbers
-usgs_gages <- unique(klamath_sites$site_no)
+usgs_gages <- unique(klamath_sites$monitoring_location_id)
 
 # View first few gages
 head(usgs_gages)
@@ -70,12 +79,12 @@ do_site_batches <- split(usgs_gages, ceiling(seq_along(usgs_gages) / 50))
 all_do_data <- map(do_site_batches, function(batch) {
   message("Pulling DO data for ", length(batch), " sites...")
   tryCatch(
-    readNWISdv(
-      siteNumbers = batch,
-      parameterCd = parameterCd,
-      statCd = statCd,
-      startDate = start_date,
-      endDate = end_date
+    read_waterdata_daily(
+      monitoring_location_id = batch,
+      parameter_code = parameterCd,
+      statistic_id = statCd,
+      time = paste(start_date, end_date, sep = "/"),
+      skipGeometry = TRUE
     ),
     error = function(e) { message("  batch failed: ", conditionMessage(e)); NULL }
   )
@@ -83,7 +92,7 @@ all_do_data <- map(do_site_batches, function(batch) {
 
 # Combine all gage data into one dataframe
 usgs_do_data <- bind_rows(all_do_data) |>
-  mutate(gage_id = site_no)
+  mutate(gage_id = stringr::str_extract(monitoring_location_id, "\\d+"))
 
 # View the data
 glimpse(usgs_do_data)
@@ -95,7 +104,26 @@ glimpse(usgs_do_data)
 site_batches <- split(usgs_gages, ceiling(seq_along(usgs_gages) / 50))
 
 # Read metadata batch-by-batch
-usgs_gage_do_data <- bind_rows(lapply(site_batches, readNWISsite))
+# (old NWIS version, being decommissioned)
+# usgs_gage_do_data <- bind_rows(lapply(site_batches, readNWISsite))
+
+# New USGS Water Data API. usgs_gages already come from monitoring_location_id
+# (already in "USGS-########" format), so no prefix needs to be added.
+# Geometry is kept because the new service has no lat/long columns - the
+# coordinates are extracted from it, then geometry is dropped. Columns are
+# renamed to the NWIS names do-process-data.R uses (site_no, station_nm,
+# dec_lat_va, dec_long_va, huc_cd) so the rest of the pipeline is unchanged.
+usgs_gage_do_data <- bind_rows(lapply(site_batches, function(batch) {
+  read_waterdata_monitoring_location(monitoring_location_id = batch)
+})) |>
+  sf::st_transform(4326) |>
+  mutate(dec_long_va = sf::st_coordinates(geometry)[, 1],
+         dec_lat_va  = sf::st_coordinates(geometry)[, 2]) |>
+  sf::st_drop_geometry() |>
+  rename(site_no    = monitoring_location_number,
+         station_nm = monitoring_location_name,
+         huc_cd     = hydrologic_unit_code)
+
 
 ##### save raw data into aws bucket water-quality/data-raw/
 ### WQX
