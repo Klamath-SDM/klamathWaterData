@@ -36,7 +36,7 @@
 #' @title pH gages in the Klamath Basin watershed (HUC6 180102)
 #' @description A dataset containing metadata for pH gages located across the Klamath Basin watershed.
 #' Includes location, agency, and hydrologic unit code (HUC) information for each station.
-#' @format A tibble with 124 rows and 8 columns
+#' @format A tibble with 199 rows and 8 columns
 #' \itemize{
 #'   \item \code{location}: location associated where data was collected/where gage is located
 #'   \item \code{gage_name}: name of the gaging station
@@ -54,7 +54,7 @@
 #' @name ph_data
 #' @title Publicly available pH data in the Klamath Basin watershed (HUC6 180102)
 #' @description Mean, min and max pH data from gages across the Klamath Basin. Raw data was obtained from USGS and WQX data portals.
-#' @format A tibble with 111,594 rows and 8 columns
+#' @format A tibble with 254,766 rows and 8 columns
 #' \itemize{
 #'   \item \code{location}: location associated where data was collected/where gage is located
 #'   \item \code{gage_name}: name of the gaging station
@@ -71,7 +71,7 @@
 #' @title Flow gages in the Klamath Basin watershed (HUC6 180102)
 #' @description A dataset containing metadata for flow gages located across the Klamath Basin watershed.
 #' Includes location, agency, and hydrologic unit code (HUC) information for each station.
-#' @format A tibble with 120 rows and 8 columns
+#' @format A tibble with 121 rows and 8 columns
 #' \itemize{
 #'   \item \code{location}: location associated where data was collected/where gage is located
 #'   \item \code{gage_name}: name of the gaging station

@@ -45,33 +45,76 @@ usgs_gages <- c(
 parameter_code <- "00010"  # Temperature parameter code
 stat_codes <- c("00001", "00002", "00003")  # Min, Max, Mean code
 
-# empty list to store dataframes
-all_data <- list()
+# --- New USGS Water Data API ---
+# Pulled in batches rather than one site at a time (read_waterdata_daily()
+# accepts multiple monitoring_location_id values per call), matching
+# do-data-pull.R. monitoring_location_id needs the "USGS-" prefix.
+temp_site_batches <- split(usgs_gages, ceiling(seq_along(usgs_gages) / 10))
 
-# Loop through each gage and pull the data
-for (gage in usgs_gages) {
-  message(paste("Pulling data for gage:", gage))
-  try({
-    temp_data <- readNWISdv(
-      siteNumbers = gage,
-      parameterCd = parameter_code,
-      statCd = stat_codes,
-      startDate = start_date,
-      endDate = end_date
-    )
+all_data <- map(temp_site_batches, function(batch) {
+  message("Pulling temperature data for ", length(batch), " sites...")
+  tryCatch(
+    read_waterdata_daily(
+      monitoring_location_id = paste0("USGS-", batch),
+      parameter_code = parameter_code,
+      statistic_id = stat_codes,
+      time = paste(start_date, end_date, sep = "/"),
+      skipGeometry = TRUE
+    ),
+    error = function(e) { message("  batch failed: ", conditionMessage(e)); NULL }
+  )
+})
 
-    temp_data <- temp_data |>
-      mutate(gage_id = gage)
+# Combine all gage data into one dataframe. Long format: one row per
+# site/date/statistic (statistic_id 00001 = max, 00002 = min, 00003 = mean),
+# unlike the wide x_00010_000XX columns readNWISdv() returned.
+usgs_temp_data_all <- bind_rows(all_data)
 
-    all_data[[gage]] <- temp_data
-  }, silent = TRUE)
-}
+# Keep only each gage's main time series (no sublocation). Why:
+# gage 11530500 (Klamath R nr Klamath CA) also has a second, secondary-sensor
+# series labelled sublocation "AUX AT TURWAR" (max/min only, 2002-07-11 to
+# 2003-11-30), which the new API returns alongside the main series. We drop it
+# because:
+#   - it overlaps the main series 2003-09-30 to 2003-11-30, giving two rows per
+#     site/date/statistic (duplicate keys) whose values differ by 0.1-0.6 C
+#     since they are different sensors;
+#   - it has no mean statistic and is a different sensor record than the rest of
+#     the gage's data, so it shouldn't be mixed into one series.
+# Only 11530500 has a temperature sublocation among usgs_gages (checked
+# 2026-12), but the filter is general.
+temp_ts_meta <- read_waterdata_ts_meta(
+  monitoring_location_id = paste0("USGS-", usgs_gages),
+  parameter_code = parameter_code,
+  skipGeometry = TRUE) |>
+  select(time_series_id, sublocation_identifier)
 
-# Combine all gage data into one dataframe
-usgs_temp_data <- bind_rows(all_data)
+usgs_temp_data <- usgs_temp_data_all |>
+  left_join(temp_ts_meta, by = "time_series_id") |>
+  filter(is.na(sublocation_identifier)) |>
+  select(-sublocation_identifier) |>
+  mutate(gage_id = stringr::str_extract(monitoring_location_id, "\\d+"))
+
+glimpse(usgs_temp_data)
 
 #### gage data ----
-usgs_temp_gage_data <- readNWISsite(usgs_gages)
+# usgs_temp_gage_data <- readNWISsite(usgs_gages)
+
+# New USGS Water Data API. Geometry is kept because the new service has no
+# lat/long columns - coordinates are extracted from it, then geometry is
+# dropped. Columns are renamed to the NWIS names temperature-process-data.R
+# uses (site_no, station_nm, dec_lat_va, dec_long_va, huc_cd).
+usgs_temp_gage_data <- bind_rows(lapply(
+  split(usgs_gages, ceiling(seq_along(usgs_gages) / 50)),
+  function(batch) {
+    read_waterdata_monitoring_location(monitoring_location_id = paste0("USGS-", batch))
+  })) |>
+  sf::st_transform(4326) |>
+  mutate(dec_long_va = sf::st_coordinates(geometry)[, 1],
+         dec_lat_va  = sf::st_coordinates(geometry)[, 2]) |>
+  sf::st_drop_geometry() |>
+  rename(site_no    = monitoring_location_number,
+         station_nm = monitoring_location_name,
+         huc_cd     = hydrologic_unit_code)
 
 
 ### OWRD data pull -----

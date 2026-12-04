@@ -231,7 +231,7 @@ group_label_points <- rivermile::klamath_hucs |>
   mutate(group = name, lng = huc_label_coords[, "X"], lat = huc_label_coords[, "Y"])
 
 leaflet(gage_map_data) |>
-  addTiles() |>
+  addProviderTiles(providers$Esri.WorldTopoMap) |>
     addPolygons(
     data = rivermile::klamath_hucs,
     fill = FALSE,

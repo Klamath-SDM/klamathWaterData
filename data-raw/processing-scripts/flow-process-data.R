@@ -140,9 +140,9 @@ usgs_gage_raw <- usgs_gage_flow_data |>
 ## 2. Join flow + gage, derive stream name ----
 flow_processed_data_usgs <- usgs_data_raw_clean |>
   left_join(usgs_gage_raw, by = "site_no") |>
-  mutate(waterbody_name = extract_waterbody(station_nm),
+  mutate(waterbody_name = extract_waterbody(monitoring_location_name),
          waterbody_name = tools::toTitleCase(tolower(waterbody_name)),
-         gage_name = station_nm) |>
+         gage_name = monitoring_location_name) |>
   glimpse()
 
 # extract_waterbody() misses the two Indian Creek gages - fix by hand:
@@ -155,20 +155,18 @@ flow_processed_data_usgs_clean <- flow_processed_data_usgs |>
 ## 3. Build flow table ----
 flow_usgs <- flow_processed_data_usgs_clean |>
   mutate(gage_id = site_no,
-         gage_name = station_nm,
+         gage_name = monitoring_location_name,
          stream = waterbody_name) |>
   select(stream, gage_name, gage_id, variable_name, value, unit, statistic, date) |>
   glimpse()
 
 ## 4. Build gage table ----
 gage_flow_usgs_clean <- flow_processed_data_usgs_clean |>
-  mutate(gage_name = station_nm,
+  mutate(gage_name = monitoring_location_name,
          gage_id = as.character(site_no),
-         agency = agency_cd.x,
-         latitude = dec_lat_va,
-         longitude = dec_long_va,
+         agency = agency_name,
          river_mile = NA,
-         huc8 = huc_cd,
+         huc8 = hydrologic_unit_code,
          stream = waterbody_name) |>
   select(gage_name, gage_id, agency, latitude, longitude, river_mile, huc8, stream) |>
   distinct() |>
@@ -383,8 +381,8 @@ anderson_rose_flow_data <- anderson_rose_daily |>
 flow_gage_anderson_rose <- anderson_rose_flow_data |>
   distinct(location, gage_name, gage_id) |>
   mutate(agency = "Tulelake Irrigation District",   # from the "TID Daily Report" workbook names
-         latitude  = anderson_rose_site$dec_lat_va,
-         longitude = anderson_rose_site$dec_long_va)
+         latitude  = anderson_rose_site$latitude,
+         longitude = anderson_rose_site$longitude)
 
 ## 6. D Plant flow table ----
 # D Plant is a pumping plant (Tule Lake sump pumped out through the tunnel),
@@ -414,8 +412,8 @@ d_plant_flow_data <- d_plant_daily |>
 flow_gage_d_plant <- d_plant_flow_data |>
   distinct(location, gage_name, gage_id) |>
   mutate(agency = "Tulelake Irrigation District",
-         latitude  = d_plant_site$dec_lat_va,
-         longitude = d_plant_site$dec_long_va)
+         latitude  = d_plant_site$latitude,
+         longitude = d_plant_site$longitude)
 
 # ============================================================
 # Combine all sources
@@ -590,5 +588,5 @@ flow_data |>
 # wq_processed_data |> pins::pin_write(flow_gage,
 #                                      type = "csv")
 
-usethis::use_data(flow_data, overwrite = TRUE)
-usethis::use_data(flow_gage, overwrite = TRUE)
+# usethis::use_data(flow_data, overwrite = TRUE)
+# usethis::use_data(flow_gage, overwrite = TRUE)

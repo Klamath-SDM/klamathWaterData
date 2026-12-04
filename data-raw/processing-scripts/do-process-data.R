@@ -127,24 +127,26 @@ usgs_data_raw <- usgs_do_data |>
   glimpse()
 
 # checking units
-parameter_info <- readNWISpCode("00300")
+parameter_info <- read_waterdata_parameter_codes("00300")
 print(parameter_info)
 
 # cleaing data
 usgs_data_raw_clean <- usgs_data_raw |>
-  mutate(date = as.Date(date),
-         max_do = x_00300_00001,
-         min_do = x_00300_00002,
-         mean_do = x_00300_00003) |>
-  select(-c(x_00300_00001, x_00300_00001_cd, x_00300_00002, x_00300_00002_cd, x_00300_00003, x_00300_00003_cd, date_time, tz_cd)) |>
-  pivot_longer(cols = c(max_do, min_do, mean_do),
-               names_to = "statistic",
-               values_to = "value",
-               values_drop_na = TRUE) |>
+  mutate(date = as.Date(time),
+         agency_cd = "USGS",
+         site_no = stringr::str_extract(monitoring_location_id, "\\d+")) |>
+  #        max_do = x_00300_00001,
+  #        min_do = x_00300_00002,
+  #        mean_do = x_00300_00003) |>
+  # select(-c(x_00300_00001, x_00300_00001_cd, x_00300_00002, x_00300_00002_cd, x_00300_00003, x_00300_00003_cd, date_time, tz_cd)) |>
+  # pivot_longer(cols = c(max_do, min_do, mean_do),
+  #              names_to = "statistic",
+  #              values_to = "value",
+  #              values_drop_na = TRUE) |>
   mutate(statistic = case_when(
-    statistic == "max_do" ~ "maximum",
-    statistic == "min_do" ~ "minimum",
-    statistic == "mean_do" ~ "mean"),
+    statistic_id == "00001" ~ "maximum",
+    statistic_id == "00002" ~ "minimum",
+    statistic_id == "00003" ~ "mean"),
     variable_name = "dissolved oxygen",
     unit = "mg/L") |>
   select(agency_cd, gage_id, date, value, statistic, variable_name, unit, site_no) |>
@@ -153,13 +155,16 @@ usgs_data_raw_clean <- usgs_data_raw |>
 # GAGE data
 usgs_gage_raw <- usgs_gage_do_data |>
   janitor::clean_names() |>
-  mutate(station_nm = tools::toTitleCase(tolower(station_nm))) |>
+  mutate(station_nm = tools::toTitleCase(tolower(station_nm)),
+         # new API returns the full 12-digit HUC; NWIS (and the package's
+         # existing do_gage) used the 8-digit HUC
+         huc_cd = substr(huc_cd, 1, 8)) |>
   glimpse()
 
 
 # JOIN - station data with temp data
 all_usgs_do_raw <- usgs_data_raw_clean |> left_join(usgs_gage_raw, by = "site_no") |>
-  select(c(agency_cd.x, site_no, date, gage_id, statistic, value, variable_name,
+  select(c(agency_cd, site_no, date, gage_id, statistic, value, variable_name,
            unit, station_nm, dec_lat_va, dec_long_va, huc_cd)) |>
   glimpse()
 
@@ -211,7 +216,7 @@ do_usgs <- all_usgs_do_raw_clean |>
 gage_do_usgs_clean <- all_usgs_do_raw_clean |>
   mutate(gage_name = station_nm,
          gage_id = site_no,
-         agency = agency_cd.x,
+         agency = agency_cd,
          latitude = dec_lat_va,
          longitude = dec_long_va,
          river_mile = NA,

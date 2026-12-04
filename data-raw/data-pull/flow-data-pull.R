@@ -33,8 +33,6 @@ wqx_flow_data <- readWQPdata(huc = huc_code,
 wqx_gage_data <- whatWQPsites(huc = huc_code)  # this gage data pull can serve other parameters since it covers all sites with this huc code (Klamath basin)
 
 
-
-
 ### USGS data pull -----
 #### flow data pull----
 usgs_gages <- c("11509500", "11510700", "11516530", "11520500", "11523000", "11530500", "11528700", "11530000", "11523200",
@@ -55,34 +53,52 @@ usgs_gages <- c("11509500", "11510700", "11516530", "11520500", "11523000", "115
 parameterCd <- "00060" # Flow parameter code
 statCd <- "00003"       # Mean flow only
 
+batch_size <- 5
+gage_batches <- split(usgs_gages, ceiling(seq_along(usgs_gages) / batch_size))
+
 all_flow_data <- list()
 
-for (gage in usgs_gages) {
-  message(paste("Pulling data for gage:", gage))
+for (i in seq_along(gage_batches)) {
+  batch <- gage_batches[[i]]
+  message(paste("Pulling data for gages:", paste(batch, collapse = ", ")))
   try({
-    flow_data <- readNWISdv(
-      siteNumbers = gage,
-      parameterCd = parameterCd,
-      statCd = statCd,
-      startDate = start_date,
-      endDate = end_date)
+    flow_data <- dataRetrieval::read_waterdata_daily(
+      monitoring_location_id = paste0("USGS-", batch),
+      parameter_code = parameterCd,
+      statistic_id = statCd,
+      time = paste(start_date, end_date, sep = "/"),
+      skipGeometry = TRUE)
 
-
-    all_flow_data[[gage]] <- flow_data
+    all_flow_data[[i]] <- flow_data
   }, silent = TRUE)
 }
 
-# Combine all gage data into one dataframe
-usgs_flow_data <- bind_rows(all_flow_data)
-
-usgs_flow_data <- usgs_flow_data |>
-  janitor::clean_names() |>
+# Combine all batches and reshape to match the NWIS output (usgs_flow_data)
+usgs_flow_data <- bind_rows(all_flow_data) |>
+  transmute(
+    agency_cd = "USGS",
+    site_no = str_remove(monitoring_location_id, "^USGS-"),
+    date = as.Date(time),
+    x_00060_00003 = as.numeric(value),    # daily mean discharge (cfs)
+    x_00060_00003_cd = approval_status    # NWIS "cd" is A/P (+ flags like "e"); new API gives "Approved"/"Provisional" words only
+  ) |>
+  arrange(site_no, date) |>
   glimpse()
+
+# quick check against the NWIS pull (gages/rows that differ)
+anti_join(usgs_flow_data, usgs_flow_data, by = c("site_no", "date"))
 
 
 #### gage data pull----
-usgs_gage_flow_data <- readNWISsite(usgs_gages)
-
+# New USGS Water Data API
+usgs_gage_flow_data <- dataRetrieval::read_waterdata_monitoring_location(
+  monitoring_location_id = paste0("USGS-", usgs_gages)) |>
+  mutate(site_no = monitoring_location_number) |>
+  sf::st_transform(4326) |>
+  mutate(site_no = monitoring_location_number,
+    longitude = sf::st_coordinates(geometry)[, 1],
+    latitude  = sf::st_coordinates(geometry)[, 2]) |>
+  st_drop_geometry()
 
 #### additional Ady Canal----
 #  this data was shared by usbr. We are assuming theses are  are the daily mean -
@@ -300,9 +316,22 @@ d_plant_raw_khydrodba       <- tid_khydrodba_raw |> transmute(date, value = plan
 # for the gage's location, the same way the other USGS gage metadata is pulled
 # above. Same for D Plant (415505121334701, "TULE LK A PUMPING PLANT D NT
 # TULELAKE CA").
-anderson_rose_site <- readNWISsite("420037121334100")
-d_plant_site       <- readNWISsite("415505121334701")
+# anderson_rose_site <- readNWISsite("420037121334100")
+# d_plant_site       <- readNWISsite("415505121334701")
 
+anderson_rose_site <- dataRetrieval::read_waterdata_monitoring_location(
+  monitoring_location_id = "USGS-420037121334100") |>
+  mutate(site_no = monitoring_location_number,
+         longitude = sf::st_coordinates(geometry)[, 1],
+         latitude  = sf::st_coordinates(geometry)[, 2]) |>
+  st_drop_geometry()
+
+d_plant_site <- dataRetrieval::read_waterdata_monitoring_location(
+  monitoring_location_id = "USGS-415505121334701") |>
+  mutate(site_no = monitoring_location_number,
+         longitude = sf::st_coordinates(geometry)[, 1],
+         latitude  = sf::st_coordinates(geometry)[, 2]) |>
+  st_drop_geometry()
 
 ##### save raw data into aws bucket water-quality/data-raw/
 ### USGS

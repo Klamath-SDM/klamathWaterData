@@ -133,36 +133,54 @@ temperature_gage_wqx <- rivermile::find_nearest_river_miles(gage_temperature_wqx
 usgs_data_raw <- usgs_temp_data |>
   janitor::clean_names() |>
   glimpse()
+# TODO update this to match new col names, look at DO as reference
+# usgs_data_raw_clean <- usgs_data_raw |>
+#   mutate(gage_id = site_no,
+#          date = as.Date(date),
+#          max_temp = x_00010_00001,
+#          min_temp = x_00010_00002,
+#          mean_temp = x_00010_00003) |>
+#   select(-c(x_00010_00001, x_00010_00001_cd, x_00010_00002, x_00010_00002_cd, x_00010_00003, x_00010_00003_cd, date_time, tz_cd)) |>
+#   pivot_longer(cols = c(max_temp, min_temp, mean_temp),
+#                names_to = "statistic",
+#                values_to = "value",
+#                values_drop_na = TRUE) |>
+#   mutate(statistic = case_when(
+#     statistic == "max_temp" ~ "maximum",
+#     statistic == "min_temp" ~ "minimum",
+#     statistic == "mean_temp" ~ "mean"),
+#     variable_name = "temperature",
+#     unit = "celsius") |>
+#   filter(value > 0) |> #filtering out negative values and 0 values
+#   glimpse()
+
 
 usgs_data_raw_clean <- usgs_data_raw |>
-  mutate(gage_id = site_no,
-         date = as.Date(date),
-         max_temp = x_00010_00001,
-         min_temp = x_00010_00002,
-         mean_temp = x_00010_00003) |>
-  select(-c(x_00010_00001, x_00010_00001_cd, x_00010_00002, x_00010_00002_cd, x_00010_00003, x_00010_00003_cd, date_time, tz_cd)) |>
-  pivot_longer(cols = c(max_temp, min_temp, mean_temp),
-               names_to = "statistic",
-               values_to = "value",
-               values_drop_na = TRUE) |>
+  mutate(date = as.Date(time),
+         agency_cd = "USGS",
+         site_no = stringr::str_extract(monitoring_location_id, "\\d+")) |>
   mutate(statistic = case_when(
-    statistic == "max_temp" ~ "maximum",
-    statistic == "min_temp" ~ "minimum",
-    statistic == "mean_temp" ~ "mean"),
+    statistic_id == "00001" ~ "maximum",
+    statistic_id == "00002" ~ "minimum",
+    statistic_id == "00003" ~ "mean"),
     variable_name = "temperature",
     unit = "celsius") |>
+  select(agency_cd, gage_id, date, value, statistic, variable_name, unit, site_no) |>
   filter(value > 0) |> #filtering out negative values and 0 values
   glimpse()
 
 # GAGE data
 usgs_gage_raw <- usgs_temp_gage_data |>
   janitor::clean_names() |>
-  mutate(station_nm = tools::toTitleCase(tolower(station_nm))) |>
+  mutate(station_nm = tools::toTitleCase(tolower(station_nm)),
+         # new API returns the full 12-digit HUC; NWIS (and the package's
+         # existing temperature_gage) used the 8-digit HUC
+         huc_cd = substr(huc_cd, 1, 8)) |>
   glimpse()
 
 # JOIN - station data with temp data
 all_usgs_temp_data_raw <- usgs_data_raw_clean |> left_join(usgs_gage_raw, by = "site_no") |>
-  select(c(agency_cd.x, site_no, date, gage_id, statistic, value, variable_name,
+  select(c(agency_cd, site_no, date, gage_id, statistic, value, variable_name,
            unit, station_nm, dec_lat_va, dec_long_va, huc_cd)) |>
   glimpse()
 
@@ -212,7 +230,7 @@ temperature_data_usgs <- all_usgs_temp_data_raw_clean |>
 gage_temperature_usgs_clean <- all_usgs_temp_data_raw_clean |>
   mutate(gage_name = station_nm,
          gage_id = site_no,
-         agency = agency_cd.x,
+         agency = agency_cd,
          latitude = dec_lat_va,
          longitude = dec_long_va,
          river_mile = NA,
