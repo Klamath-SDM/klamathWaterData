@@ -155,7 +155,10 @@ usgs_data_raw_clean <- usgs_data_raw |>
 # GAGE data
 usgs_gage_raw <- usgs_gage_do_data |>
   janitor::clean_names() |>
-  mutate(station_nm = tools::toTitleCase(tolower(station_nm))) |>
+  mutate(station_nm = tools::toTitleCase(tolower(station_nm)),
+         # new API returns the full 12-digit HUC; NWIS (and the package's
+         # existing do_gage) used the 8-digit HUC
+         huc_cd = substr(huc_cd, 1, 8)) |>
   glimpse()
 
 

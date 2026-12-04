@@ -381,8 +381,8 @@ anderson_rose_flow_data <- anderson_rose_daily |>
 flow_gage_anderson_rose <- anderson_rose_flow_data |>
   distinct(location, gage_name, gage_id) |>
   mutate(agency = "Tulelake Irrigation District",   # from the "TID Daily Report" workbook names
-         latitude  = anderson_rose_site$dec_lat_va,
-         longitude = anderson_rose_site$dec_long_va)
+         latitude  = anderson_rose_site$latitude,
+         longitude = anderson_rose_site$longitude)
 
 ## 6. D Plant flow table ----
 # D Plant is a pumping plant (Tule Lake sump pumped out through the tunnel),
@@ -412,8 +412,8 @@ d_plant_flow_data <- d_plant_daily |>
 flow_gage_d_plant <- d_plant_flow_data |>
   distinct(location, gage_name, gage_id) |>
   mutate(agency = "Tulelake Irrigation District",
-         latitude  = d_plant_site$dec_lat_va,
-         longitude = d_plant_site$dec_long_va)
+         latitude  = d_plant_site$latitude,
+         longitude = d_plant_site$longitude)
 
 # ============================================================
 # Combine all sources
@@ -588,5 +588,5 @@ flow_data |>
 # wq_processed_data |> pins::pin_write(flow_gage,
 #                                      type = "csv")
 
-usethis::use_data(flow_data, overwrite = TRUE)
-usethis::use_data(flow_gage, overwrite = TRUE)
+# usethis::use_data(flow_data, overwrite = TRUE)
+# usethis::use_data(flow_gage, overwrite = TRUE)
