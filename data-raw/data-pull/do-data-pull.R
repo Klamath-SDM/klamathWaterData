@@ -90,9 +90,38 @@ all_do_data <- map(do_site_batches, function(batch) {
   )
 })
 
+# Three gages only have multi-depth DO series (every series is a sublocation,
+# there is no single "main" series), so the new API returns one row per depth
+# for the same gage/date/statistic. do_data has no depth column, so keep ONE
+# depth per gage rather than stacking duplicate rows:
+#   - 422039121513700 (Upper Klamath Lake - Rattlesnake Point Fish Cage) and
+#     422620122004300 (Upper Klamath Lake - Mid-North Fish Cage): "30 cm from
+#     top". This is the series the old NWIS pull returned, so it reproduces the
+#     rows already in the package (do_data).
+#   - 422820122032100 (Fish Banks West - FBW): "Upper". NEW gage - it was not
+#     in the package's do_data before (it only shows up with the new Water Data
+#     API pull plus the name fix in do-process-data.R).
+# Other depths that are available from the API but NOT pulled here:
+#   - fish cage gages: "30 cm from bottom"
+#   - Fish Banks West: "Middle" (2015 only) and "Lower"
+# To use them, change this table (or add a depth column to do_data).
+do_depth_keep <- tribble(
+  ~gage_id,          ~sublocation_identifier,
+  "422039121513700", "30 cm from top",
+  "422620122004300", "30 cm from top",
+  "422820122032100", "Upper"
+)
+
 # Combine all gage data into one dataframe
 usgs_do_data <- bind_rows(all_do_data) |>
-  mutate(gage_id = stringr::str_extract(monitoring_location_id, "\\d+"))
+  left_join(
+    klamath_sites |> distinct(time_series_id, sublocation_identifier),
+    by = "time_series_id") |>
+  mutate(gage_id = stringr::str_extract(monitoring_location_id, "\\d+")) |>
+  filter(!gage_id %in% do_depth_keep$gage_id |
+           paste(gage_id, sublocation_identifier) %in%
+           paste(do_depth_keep$gage_id, do_depth_keep$sublocation_identifier)) |>
+  select(-sublocation_identifier)
 
 # View the data
 glimpse(usgs_do_data)

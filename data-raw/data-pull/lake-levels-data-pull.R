@@ -13,18 +13,6 @@ start_date <- as.Date("1995-01-01")
 end_date   <- as.Date("2025-12-31")
 
 #### usgs lake water surface data ----
-# --- original NWIS pull (readNWISdv) - kept commented out to compare outcomes ---
-# ukl_levels_1 <- dataRetrieval::readNWISdv(11505900, parameterCd = "72275", start_date , end_date)
-#
-# ukl_levels_2 <- dataRetrieval::readNWISdv(11504300, parameterCd = "72275", start_date , end_date)
-#
-# ukl_levels_3 <- dataRetrieval::readNWISdv(11505800, parameterCd = "72275", start_date , end_date)
-#
-# ukl_levels_4 <- dataRetrieval::readNWISdv(11507001, parameterCd = "72275", start_date , end_date)
-#
-# water_level_data <- bind_rows(ukl_levels_1, ukl_levels_2, ukl_levels_3, ukl_levels_4)
-
-# --- New USGS Water Data API (read_waterdata_daily) ---
 # Only 4 gages, so a single request is enough (no batching needed). Site ids need
 # the "USGS-" prefix, dates go in one `time` argument as "start/end", and
 # skipGeometry = TRUE returns a plain data frame. Reshaped to the NWIS column
@@ -50,10 +38,6 @@ water_level_data <- dataRetrieval::read_waterdata_daily(
 
 
 #### gage data ----
-# --- original NWIS pull - kept commented out to compare outcomes ---
-# water_level_gage_data <- readNWISsite(usgs_gages)
-
-# --- New USGS Water Data API ---
 # usgs_gages are bare site numbers here, so the "USGS-" prefix is added. Geometry
 # is kept because the new service has no lat/long columns - coordinates are
 # extracted from it, then geometry is dropped. Columns renamed to the NWIS names
