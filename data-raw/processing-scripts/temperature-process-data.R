@@ -133,27 +133,6 @@ temperature_gage_wqx <- rivermile::find_nearest_river_miles(gage_temperature_wqx
 usgs_data_raw <- usgs_temp_data |>
   janitor::clean_names() |>
   glimpse()
-# TODO update this to match new col names, look at DO as reference
-# usgs_data_raw_clean <- usgs_data_raw |>
-#   mutate(gage_id = site_no,
-#          date = as.Date(date),
-#          max_temp = x_00010_00001,
-#          min_temp = x_00010_00002,
-#          mean_temp = x_00010_00003) |>
-#   select(-c(x_00010_00001, x_00010_00001_cd, x_00010_00002, x_00010_00002_cd, x_00010_00003, x_00010_00003_cd, date_time, tz_cd)) |>
-#   pivot_longer(cols = c(max_temp, min_temp, mean_temp),
-#                names_to = "statistic",
-#                values_to = "value",
-#                values_drop_na = TRUE) |>
-#   mutate(statistic = case_when(
-#     statistic == "max_temp" ~ "maximum",
-#     statistic == "min_temp" ~ "minimum",
-#     statistic == "mean_temp" ~ "mean"),
-#     variable_name = "temperature",
-#     unit = "celsius") |>
-#   filter(value > 0) |> #filtering out negative values and 0 values
-#   glimpse()
-
 
 usgs_data_raw_clean <- usgs_data_raw |>
   mutate(date = as.Date(time),

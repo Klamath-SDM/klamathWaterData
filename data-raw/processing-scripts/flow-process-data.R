@@ -85,20 +85,6 @@ gage_flow_wqx <- rivermile::find_nearest_river_miles(gage_flow_wqx_clean) |>
   select(gage_name, gage_id, agency, latitude, longitude, river_mile, huc8, stream) |>
   glimpse()
 
-#### saves clean data to aws ----
-# open processed-data folder
-# wq_processed_data <- pins::board_s3(bucket = "klamath-sdm", region = "us-east-1", prefix = "water_quality/processed-data/")
-
-# save data
-# # monitoring data - flow
-# wq_processed_data |> pins::pin_write(flow_wqx,
-#                                      type = "csv",
-#                                      title = "flow_processed_data_wqx")
-# # gage data - flow
-# wq_processed_data |> pins::pin_write(gage_flow_wqx,
-#                                      type = "csv",
-#                                      title = "gage_flow_processed_data_wqx")
-
 # ============================================================
 # USGS
 # ============================================================
@@ -582,11 +568,6 @@ flow_data |>
 # ============================================================
 # Save
 # ============================================================
-# wq_processed_data |> pins::pin_write(flow_data,
-#                                      type = "csv")
-#
-# wq_processed_data |> pins::pin_write(flow_gage,
-#                                      type = "csv")
 
 # usethis::use_data(flow_data, overwrite = TRUE)
 # usethis::use_data(flow_gage, overwrite = TRUE)

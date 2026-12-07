@@ -81,25 +81,6 @@ statCd <- c("00001", "00002", "00003")  # Min, Max, Mean pH
 # do-data-pull.R).
 ph_site_batches <- split(usgs_gages, ceiling(seq_along(usgs_gages) / 50))
 
-# --- original NWIS pull (readNWISdv) - kept commented out to compare outcomes ---
-# all_ph_data <- map(ph_site_batches, function(batch) {
-#   message("Pulling pH data for ", length(batch), " sites...")
-#   tryCatch(
-#     readNWISdv(
-#       siteNumbers = batch,
-#       parameterCd = parameterCd,
-#       statCd = statCd,
-#       startDate = start_date,
-#       endDate = end_date
-#     ),
-#     error = function(e) { message("  batch failed: ", conditionMessage(e)); NULL }
-#   )
-# })
-#
-# # Combine all gage data into one dataframe
-# usgs_ph_data <- bind_rows(all_ph_data) |>
-#   mutate(gage_id = site_no)
-
 # --- New USGS Water Data API (read_waterdata_daily) ---
 all_ph_data <- map(ph_site_batches, function(batch) {
   message("Pulling pH data for ", length(batch), " sites...")
