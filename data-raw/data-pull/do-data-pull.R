@@ -10,7 +10,7 @@ library(pins)
 
 # Standardized pull window - matches lake-levels/flow/teacup-diagram pulls.
 start_date <- as.Date("1995-01-01")
-end_date   <- as.Date("2025-12-31")
+end_date   <- as.Date("2026-09-30")
 
 ### WQX data pull -----
 #### do data pull----
@@ -27,7 +27,7 @@ wqx_do_data <- readWQPdata(huc = huc_code,
 # temperature-data-pull.R's own wqx_gage_data pulls. Pulled here directly
 # rather than assumed to already exist from one of those other scripts
 # having run first in the same session (do-process-data.R depends on this).
-# wqx_gage_data <- whatWQPsites(huc = huc_code)
+wqx_gage_data <- whatWQPsites(huc = huc_code)
 
 ### USGS data pull -----
 #### do data pull----
