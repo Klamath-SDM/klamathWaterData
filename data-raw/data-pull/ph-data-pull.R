@@ -7,7 +7,7 @@ library(purrr)
 
 # Standardized pull window - matches lake-levels/flow/teacup-diagram pulls.
 start_date <- as.Date("1996-01-01")
-end_date   <- as.Date("2025-12-31")
+end_date   <- as.Date("2026-09-30")
 
 ### WQX data pull -----
 #### ph data pull----
