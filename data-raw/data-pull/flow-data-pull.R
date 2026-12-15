@@ -18,7 +18,7 @@ source("data-raw/data-pull/data-pull-helper-functions.R")
 # workbooks are read whole and clipped to this window in
 # flow-process-data.R instead.)
 start_date <- as.Date("1995-01-01")
-end_date   <- as.Date("2025-12-31")
+end_date   <- as.Date("2026-09-30")
 
 ### WQX data pull -----
 #### flow data pull----
