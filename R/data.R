@@ -109,33 +109,81 @@
 #' @title Dissolved oxygen gages in the Klamath Basin watershed (HUC6 180102)
 #' @description A dataset containing metadata for dissolved oxygen gages located across the Klamath Basin watershed.
 #' Includes location, agency, and hydrologic unit code (HUC) information for each station.
-#' @format A tibble with 131 rows and 8 columns
+#' @format A tibble with 136 rows and 9 columns
 #' \itemize{
 #'   \item \code{location}: location associated where data was collected/where gage is located
 #'   \item \code{gage_name}: name of the gaging station
-#'   \item \code{gage_id}: unique identifier for the gage
+#'   \item \code{gage_id}: unique identifier for the gage; "-depth#" is appended for gages with several measurement depths (see below)
 #'   \item \code{agency}: agency responsible for operating or maintaining the gage (e.g., USGS, Hoopa Valley Tribe (Tribal))
 #'   \item \code{latitude}: latitude coordinate of the gage location
 #'   \item \code{longitude}: longitude coordinate of the gage location
 #'   \item \code{river_mile}: closest river mile location relative to river mouth or a reference point
 #'   \item \code{huc8}: 8-digit Hydrologic Unit Code identifying the sub-basin where the gage is located
+#'   \item \code{measurement_depth}: depth of the sensor as described by USGS (e.g. "30 cm from top", "Upper"); \code{NA} when the gage has a single, unspecified depth
 #' }
+#' @section Gages with multiple measurement depths:
+#' Three USGS gages measure dissolved oxygen at more than one depth. All depths are
+#' included. Each depth has its own \code{gage_id}, made by adding "-depth1",
+#' "-depth2", ... to the USGS station number, so filtering by one \code{gage_id}
+#' never mixes depths. The depth is described in \code{measurement_depth}, exactly
+#' as USGS labels it (no numeric depth is available for Fish Banks West).
+#' \tabular{lllll}{
+#'   \strong{USGS station} \tab \strong{Gage} \tab \strong{gage_id} \tab \strong{measurement_depth} \tab \strong{Data available} \cr
+#'   422039121513700 \tab Upper Klamath Lake - Rattlesnake Point Fish Cage \tab 422039121513700-depth1 \tab 30 cm from top \tab 2017-06-29 to 2017-09-21 \cr
+#'   \tab \tab 422039121513700-depth2 \tab 30 cm from bottom \tab 2017-06-29 to 2017-09-20 \cr
+#'   422620122004300 \tab Upper Klamath Lake - Mid-North Fish Cage \tab 422620122004300-depth1 \tab 30 cm from top \tab 2017-07-08 to 2017-09-21 \cr
+#'   \tab \tab 422620122004300-depth2 \tab 30 cm from bottom \tab 2017-07-07 to 2017-09-21 \cr
+#'   422820122032100 \tab Fish Banks West (FBW) \tab 422820122032100-depth1 \tab Upper \tab 2014-07-10 to 2017-09-20 \cr
+#'   \tab \tab 422820122032100-depth2 \tab Middle \tab 2015-07-09 to 2015-09-20 \cr
+#'   \tab \tab 422820122032100-depth3 \tab Lower \tab 2014-07-10 to 2017-09-20 \cr
+#' }
+#' Depth-specific data exist only within 2014-07-10 to 2017-09-21 (summer deployments,
+#' not continuous records). Outside that range, and for all other gages,
+#' \code{measurement_depth} is \code{NA}.
+#' All other gages have a single, unlabeled series and \code{measurement_depth} is \code{NA}.
+#' Some continuous gages in Upper Klamath Lake (for example UKL sites and the Mid-Trench,
+#' Mid-North, Eagle Point and South End of Trench upper/lower pairs) are separate gages
+#' placed at different depths; their depth is not stored in the USGS data.
 "do_gage"
 
 #' @name do_data
 #' @title Publicly available dissolved oxygen data in the Klamath Basin watershed (HUC6 180102)
 #' @description Mean, min and max dissolved oxygen data from gages across the Klamath Basin. Raw data was obtained from USGS and WQX data portals.
-#' @format A tibble with 386,957 rows and 8 columns
+#' @format A tibble with 404,306 rows and 9 columns
 #' \itemize{
 #'   \item \code{location}: location associated where data was collected/where gage is located
 #'   \item \code{gage_name}: name of the gaging station
-#'   \item \code{gage_id}: unique identifier for the gage
+#'   \item \code{gage_id}: unique identifier for the gage; "-depth#" is appended for gages with several measurement depths (see below)
 #'   \item \code{variable_name}: variable measured: "do"
 #'   \item \code{value}: observed value of the temperature (numeric)
 #'   \item \code{unit}: units of measurement: mg/L
 #'   \item \code{statistic}: summary statistic type: "max, "min, "mean"
 #'   \item \code{date}: date of the observation
+#'   \item \code{measurement_depth}: depth of the sensor as described by USGS (e.g. "30 cm from top", "Upper"); \code{NA} when the gage has a single, unspecified depth
 #'   }
+#' @section Gages with multiple measurement depths:
+#' Three USGS gages measure dissolved oxygen at more than one depth. All depths are
+#' included. Each depth has its own \code{gage_id}, made by adding "-depth1",
+#' "-depth2", ... to the USGS station number, so filtering by one \code{gage_id}
+#' never mixes depths. The depth is described in \code{measurement_depth}, exactly
+#' as USGS labels it (no numeric depth is available for Fish Banks West).
+#' \tabular{lllll}{
+#'   \strong{USGS station} \tab \strong{Gage} \tab \strong{gage_id} \tab \strong{measurement_depth} \tab \strong{Data available} \cr
+#'   422039121513700 \tab Upper Klamath Lake - Rattlesnake Point Fish Cage \tab 422039121513700-depth1 \tab 30 cm from top \tab 2017-06-29 to 2017-09-21 \cr
+#'   \tab \tab 422039121513700-depth2 \tab 30 cm from bottom \tab 2017-06-29 to 2017-09-20 \cr
+#'   422620122004300 \tab Upper Klamath Lake - Mid-North Fish Cage \tab 422620122004300-depth1 \tab 30 cm from top \tab 2017-07-08 to 2017-09-21 \cr
+#'   \tab \tab 422620122004300-depth2 \tab 30 cm from bottom \tab 2017-07-07 to 2017-09-21 \cr
+#'   422820122032100 \tab Fish Banks West (FBW) \tab 422820122032100-depth1 \tab Upper \tab 2014-07-10 to 2017-09-20 \cr
+#'   \tab \tab 422820122032100-depth2 \tab Middle \tab 2015-07-09 to 2015-09-20 \cr
+#'   \tab \tab 422820122032100-depth3 \tab Lower \tab 2014-07-10 to 2017-09-20 \cr
+#' }
+#' Depth-specific data exist only within 2014-07-10 to 2017-09-21 (summer deployments,
+#' not continuous records). Outside that range, and for all other gages,
+#' \code{measurement_depth} is \code{NA}.
+#' All other gages have a single, unlabeled series and \code{measurement_depth} is \code{NA}.
+#' Some continuous gages in Upper Klamath Lake (for example UKL sites and the Mid-Trench,
+#' Mid-North, Eagle Point and South End of Trench upper/lower pairs) are separate gages
+#' placed at different depths; their depth is not stored in the USGS data.
 "do_data"
 
 #' @name usgs_dam_removal_monitoring_layers

@@ -90,26 +90,36 @@ all_do_data <- map(do_site_batches, function(batch) {
   )
 })
 
+# MULTI-DEPTH GAGES ---------------------------------------------------------
 # Three gages only have multi-depth DO series (every series is a sublocation,
-# there is no single "main" series), so the new API returns one row per depth
-# for the same gage/date/statistic. do_data has no depth column, so keep ONE
-# depth per gage rather than stacking duplicate rows:
-#   - 422039121513700 (Upper Klamath Lake - Rattlesnake Point Fish Cage) and
-#     422620122004300 (Upper Klamath Lake - Mid-North Fish Cage): "30 cm from
-#     top". This is the series the old NWIS pull returned, so it reproduces the
-#     rows already in the package (do_data).
-#   - 422820122032100 (Fish Banks West - FBW): "Upper". NEW gage - it was not
-#     in the package's do_data before (it only shows up with the new Water Data
-#     API pull plus the name fix in do-process-data.R).
-# Other depths that are available from the API but NOT pulled here:
-#   - fish cage gages: "30 cm from bottom"
-#   - Fish Banks West: "Middle" (2015 only) and "Lower"
-# To use them, change this table (or add a depth column to do_data).
-do_depth_keep <- tribble(
-  ~gage_id,          ~sublocation_identifier,
-  "422039121513700", "30 cm from top",
-  "422620122004300", "30 cm from top",
-  "422820122032100", "Upper"
+# there is no single "main" series), so the new API returns one series per depth
+# for the same gage/date/statistic. All depths are pulled and kept:
+#   - gage_id gets a "-depth1", "-depth2", ... suffix so that a depth is never
+#     silently stacked on top of another one (duplicate gage/date/statistic rows)
+#     if someone filters do_data by the plain gage number and forgets there are
+#     several depths.
+#   - measurement_depth holds the depth label exactly as USGS describes it
+#     (e.g. "30 cm from top", "Upper"). It is NA for gages with a single,
+#     unlabeled series (and for every WQX gage).
+# The depth number order is fixed in the table below (not alphabetical) so the
+# suffixes stay stable between pulls. The package documents these gages in
+# do_data and do_gage. The API has no numeric depth for Upper/Middle/Lower at
+# Fish Banks West, only these labels.
+#   - 422039121513700 Upper Klamath Lake - Rattlesnake Point Fish Cage
+#   - 422620122004300 Upper Klamath Lake - Mid-North Fish Cage
+#       depth1 = "30 cm from top" (the series the old NWIS pull returned),
+#       depth2 = "30 cm from bottom"
+#   - 422820122032100 Fish Banks West - FBW (NEW gage, not in earlier do_data)
+#       depth1 = "Upper", depth2 = "Middle" (2015 only), depth3 = "Lower"
+do_depth_order <- tribble(
+  ~site_id,          ~sublocation_identifier, ~depth_n,
+  "422039121513700", "30 cm from top",        1,
+  "422039121513700", "30 cm from bottom",     2,
+  "422620122004300", "30 cm from top",        1,
+  "422620122004300", "30 cm from bottom",     2,
+  "422820122032100", "Upper",                 1,
+  "422820122032100", "Middle",                2,
+  "422820122032100", "Lower",                 3
 )
 
 # Combine all gage data into one dataframe
@@ -117,24 +127,47 @@ usgs_do_data <- bind_rows(all_do_data) |>
   left_join(
     klamath_sites |> distinct(time_series_id, sublocation_identifier),
     by = "time_series_id") |>
-  mutate(gage_id = stringr::str_extract(monitoring_location_id, "\\d+")) |>
-  filter(!gage_id %in% do_depth_keep$gage_id |
-           paste(gage_id, sublocation_identifier) %in%
-           paste(do_depth_keep$gage_id, do_depth_keep$sublocation_identifier)) |>
-  select(-sublocation_identifier)
+  mutate(site_id = stringr::str_extract(monitoring_location_id, "\\d+"))
+
+# Not a depth: 11530500 (Klamath R nr Klamath CA) has a single DO series whose
+# sublocation label is "AUX AT TURWAR" (an auxiliary sensor, not a depth). The
+# old NWIS pull returned it as the gage's main series, so the label is blanked
+# and the gage keeps measurement_depth = NA (same handling as ph-data-pull.R).
+do_non_depth_sublocation_gages <- "11530500"
+usgs_do_data <- usgs_do_data |>
+  mutate(sublocation_identifier = if_else(
+    site_id %in% do_non_depth_sublocation_gages, NA_character_, sublocation_identifier))
+
+# Safety check: any gage with more than one depth in the pull must be listed in
+# do_depth_order, otherwise its depths would pile up as duplicate rows.
+multi_depth_found <- usgs_do_data |>
+  filter(!is.na(sublocation_identifier)) |>
+  distinct(site_id, sublocation_identifier) |>
+  group_by(site_id) |>
+  filter(n() > 1) |>
+  ungroup()
+unlisted_depths <- anti_join(multi_depth_found, do_depth_order,
+                             by = c("site_id", "sublocation_identifier"))
+if (nrow(unlisted_depths) > 0) {
+  stop("Multi-depth DO gage(s)/depth(s) not in do_depth_order - add them: ",
+       paste(unlisted_depths$site_id, unlisted_depths$sublocation_identifier,
+             sep = " / ", collapse = "; "))
+}
+
+usgs_do_data <- usgs_do_data |>
+  left_join(do_depth_order, by = c("site_id", "sublocation_identifier")) |>
+  mutate(gage_id = if_else(is.na(depth_n), site_id,
+                           paste0(site_id, "-depth", depth_n)),
+         measurement_depth = sublocation_identifier) |>
+  select(-site_id, -sublocation_identifier, -depth_n)
 
 # View the data
 glimpse(usgs_do_data)
 
 
 #### gage data pull----
-# usgs_gage_do_data <- readNWISsite(usgs_gages)
 # Split site numbers into groups of 50
 site_batches <- split(usgs_gages, ceiling(seq_along(usgs_gages) / 50))
-
-# Read metadata batch-by-batch
-# (old NWIS version, being decommissioned)
-# usgs_gage_do_data <- bind_rows(lapply(site_batches, readNWISsite))
 
 # New USGS Water Data API. usgs_gages already come from monitoring_location_id
 # (already in "USGS-########" format), so no prefix needs to be added.
