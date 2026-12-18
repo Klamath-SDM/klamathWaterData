@@ -324,14 +324,14 @@ anderson_rose_site <- dataRetrieval::read_waterdata_monitoring_location(
   mutate(site_no = monitoring_location_number,
          longitude = sf::st_coordinates(geometry)[, 1],
          latitude  = sf::st_coordinates(geometry)[, 2]) |>
-  st_drop_geometry()
+  sf::st_drop_geometry()
 
 d_plant_site <- dataRetrieval::read_waterdata_monitoring_location(
   monitoring_location_id = "USGS-415505121334701") |>
   mutate(site_no = monitoring_location_number,
          longitude = sf::st_coordinates(geometry)[, 1],
          latitude  = sf::st_coordinates(geometry)[, 2]) |>
-  st_drop_geometry()
+  sf::st_drop_geometry()
 
 ##### save raw data into aws bucket water-quality/data-raw/
 ### USGS
