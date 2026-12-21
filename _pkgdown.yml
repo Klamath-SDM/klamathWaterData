@@ -27,6 +27,12 @@ reference:
   - water_level_data
   - water_level_gage
 
+- title: Weather
+  desc: Daily precipitation, snow and temperature data and station metadata from NOAA NCEI weather stations near the Klamath Basin
+  contents:
+  - weather_data
+  - weather_gage
+
 - title: Wetland Extent (WET)
   desc: Monthly surface water extent and hydroperiod estimates for Klamath refuges and lakes, derived from the Intermountain West Joint Venture WET raster dataset
   contents:
