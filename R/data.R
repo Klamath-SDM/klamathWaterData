@@ -283,8 +283,8 @@
 #' Wetland Extent Tool (WET) raster dataset, summarized within bounding boxes for six wildlife
 #' refuges and five lakes/reservoirs in the Klamath Basin. The WET SurfaceWater product
 #' represents the probability or presence of open surface water for each pixel. Two temporal
-#' resolutions are available: decadal composites (10-year mean) covering 2005–2014 and
-#' 2015–2022, and individual monthly images from 2022 onward. Source rasters are distributed by
+#' resolutions are available: decadal composites (10-year mean) covering 1984–1994, 1995–2004,
+#' 2005–2014 and 2015–2022, and individual monthly images from 2022 onward. Source rasters are distributed by
 #' the Intermountain West Joint Venture (IWJV).
 #'
 #' Bounding boxes are derived from two authoritative \code{rivermile} boundary layers —
