@@ -463,3 +463,61 @@
 #' exploratory analysis
 "keno_diversion_screening"
 
+
+#' @name weather_gage
+#' @title Weather stations near the Klamath Basin
+#' @description A dataset containing metadata for the four NOAA weather stations whose daily
+#' weather data is in \code{weather_data}. Includes location, agency, coordinates, elevation and
+#' hydrologic unit code (HUC) information for each station.
+#' \itemize{
+#'   \item USW00094236 (Klamath Falls International Airport, OR)
+#'   \item USW00024259 (Montague Siskiyou Airport, CA)
+#'   \item USR0000COAK (Oak Knoll, CA; temperature only)
+#'   \item USW00024286 (Crescent City McNamara Airport, CA)
+#'   }
+#' @format A tibble with 4 rows and 8 columns:
+#' \itemize{
+#'   \item \code{location}: town/area where the station is located
+#'   \item \code{gage_name}: name of the weather station
+#'   \item \code{gage_id}: GHCN-Daily station identifier ("USW" = airport weather station, "USR" = remote automated weather station)
+#'   \item \code{agency}: source of the data (NOAA National Centers for Environmental Information, GHCN-Daily)
+#'   \item \code{latitude}: latitude coordinate of the station
+#'   \item \code{longitude}: longitude coordinate of the station
+#'   \item \code{huc8}: 8-digit Hydrologic Unit Code identifying the sub-basin where the station is located;
+#'   NA for Crescent City, which is outside the Klamath Basin HUCs
+#'   \item \code{elevation_m}: station elevation in meters above sea level
+#'   }
+#' @source NOAA NCEI Global Historical Climatology Network - Daily \url{https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-daily}
+"weather_gage"
+
+#' @name weather_data
+#' @title Daily weather data at four stations near the Klamath Basin
+#' @description Daily precipitation, snowfall, snow depth and temperature (max, min and mean) from
+#' four NOAA weather stations (see \code{weather_gage}), pulled from the NOAA NCEI Data Service API
+#' (GHCN-Daily) for 1996-01-01 to 2026-09-30. Each station only has data from when it began
+#' reporting: Klamath Falls 1997, Crescent City 2000, Montague 2001, Oak Knoll 1996 (temperature only).
+#' Snowfall and snow depth are nearly empty at Klamath Falls and Montague. Values are left in the
+#' units pulled (millimeters and degrees Celsius).
+#'
+#' Values that failed a NOAA quality-control check are removed. NOAA publishes the mean temperature
+#' only for part of the record at the three airports (it ends in mid-2005; Oak Knoll has it for the whole
+#' record). Everywhere else it is calculated as (max + min) / 2 for days with both, and marked in
+#' \code{value_source}. NOAA's own mean temperature at the airports before 2005 is that same average rounded up
+#' to a whole degree Fahrenheit (so up to about 0.35 degrees Celsius different). See \code{data-raw/data-exploration/weather-data-exploration.R} for the comparison with
+#' weather files provided by Jim.
+#' @format A tibble with 156,195 rows and 9 columns
+#' \itemize{
+#'   \item \code{location}: town/area where the station is located
+#'   \item \code{gage_name}: name of the weather station
+#'   \item \code{gage_id}: GHCN-Daily station identifier
+#'   \item \code{variable_name}: variable measured: "precipitation", "snowfall", "snow depth" or "temperature"
+#'   \item \code{value}: observed value (numeric)
+#'   \item \code{unit}: units of measurement: "mm" or "celsius"
+#'   \item \code{statistic}: summary statistic type: "total" (daily total precipitation and snowfall),
+#'   "observed" (snow depth on the ground), or "max", "min", "mean" (temperature)
+#'   \item \code{date}: date of the observation
+#'   \item \code{value_source}: "NOAA" for values as published by NOAA, or "computed (TMAX+TMIN)/2" for mean
+#'   temperature calculated from the daily max and min
+#'   }
+#' @source NOAA NCEI Global Historical Climatology Network - Daily \url{https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-daily}
+"weather_data"
