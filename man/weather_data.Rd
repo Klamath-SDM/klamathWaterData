@@ -38,7 +38,6 @@ Values that failed a NOAA quality-control check are removed. NOAA publishes the 
 only for part of the record at the three airports (it ends in mid-2005; Oak Knoll has it for the whole
 record). Everywhere else it is calculated as (max + min) / 2 for days with both, and marked in
 \code{value_source}. NOAA's own mean temperature at the airports before 2005 is that same average rounded up
-to a whole degree Fahrenheit (so up to about 0.35 degrees Celsius different). See \code{data-raw/data-exploration/weather-data-exploration.R} for the comparison with
-weather files provided by Jim.
+to a whole degree Fahrenheit (so up to about 0.35 degrees Celsius different).
 }
 \keyword{datasets}
