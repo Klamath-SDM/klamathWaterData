@@ -2,10 +2,11 @@ library(tidyverse)
 
 source(here::here("data-raw", "data-pull", "snotel-data-pull.R"))
 
-snow_data <- snow_df |>
-  select(date, site_name, description, latitude, longitude, elev, site_id, snow_water_equivalent, snow_depth, precipitation_cumulative, precipitation,
-         temperature_max, temperature_min, temperature_mean) |>
-  glimpse()
+# snow_df (sourced above) is wide: one row per site per day with one column per
+# measurement. Below it is reshaped into the same two-table format used by
+# temperature_data / temperature_gage (and the other water data sets):
+#   snow_data - long format, one row per site, day, variable and statistic
+#   snow_gage - one row per SNOTEL site
 
 # Column definitions for snow_df (one row per site per day):
 #
@@ -39,3 +40,63 @@ snow_data <- snow_df |>
 #
 # Note: start/end describe the station's period of record, not data availability;
 # individual days can still have NA values.
+
+# monitoring site table ----
+# SNOTEL stations are not on a stream, so:
+#   location   - name of the HUC12 watershed the station sits in (from `description`)
+#   river_mile - NA
+#   huc8       - first 8 digits of the HUC12 code in `description` (NRCS's own
+#                assignment). Not a spatial join against rivermile::klamath_hucs
+#                because 3 of the 12 sites (442 Diamond Lake, 479 Fish Lk., 756
+#                Silver Creek) are outside the Klamath Basin and would get NA
+snow_gage <- snow_df |>
+  distinct(site_id, site_name, description, latitude, longitude) |>
+  mutate(gage_name = str_squish(tolower(site_name)),
+         gage_id = as.character(site_id),
+         agency = "usda natural resources conservation service",
+         river_mile = NA_real_,
+         huc8 = as.numeric(substr(str_extract(description, "[0-9]{12}"), 1, 8)),
+         location = tolower(str_squish(str_remove(description, "\\s*\\([0-9]+\\)\\s*$")))) |>
+  select(gage_name, gage_id, agency, latitude, longitude, river_mile, huc8, location) |>
+  glimpse()
+
+# water data table ----
+# Maps each snow_df measurement column onto variable_name / unit / statistic.
+# SWE, snow depth and cumulative precipitation are the daily reading, so
+# statistic = "value". precipitation is the daily accumulation, so "total".
+# Temperature is air temperature (not water temperature as in temperature_data),
+# hence variable_name = "air temperature".
+snow_measure_lookup <- tribble(
+  ~measure,                   ~variable_name,             ~unit,     ~statistic,
+  "snow_water_equivalent",    "snow water equivalent",    "mm",      "value",
+  "snow_depth",               "snow depth",               "mm",      "value",
+  "precipitation_cumulative", "cumulative precipitation", "mm",      "value",
+  "precipitation",            "precipitation",            "mm",      "total",
+  "temperature_max",          "air temperature",          "celsius", "maximum",
+  "temperature_min",          "air temperature",          "celsius", "minimum",
+  "temperature_mean",         "air temperature",          "celsius", "mean"
+)
+
+snow_data <- snow_df |>
+  mutate(gage_id = as.character(site_id),
+         date = as.Date(date)) |>
+  select(gage_id, date, all_of(snow_measure_lookup$measure)) |>
+  pivot_longer(cols = all_of(snow_measure_lookup$measure),
+               names_to = "measure",
+               values_to = "value",
+               values_drop_na = TRUE) |> # days without a reading are dropped (as in temperature_data)
+  left_join(snow_measure_lookup, by = "measure") |>
+  left_join(snow_gage |> select(gage_id, gage_name, location), by = "gage_id") |>
+  select(location, gage_name, gage_id, variable_name, value, unit, statistic, date) |>
+  glimpse()
+
+snow_data |>
+  filter(variable_name == "snow water equivalent") |>
+  ggplot() +
+  geom_line(aes(x = date, y = value)) +
+  facet_wrap(~location + variable_name) +
+  theme_minimal()
+
+# save rda files
+usethis::use_data(snow_data, overwrite = TRUE)
+usethis::use_data(snow_gage, overwrite = TRUE)
