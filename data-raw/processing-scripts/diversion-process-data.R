@@ -2,7 +2,7 @@ library(tidyverse)
 
 # Water right points of diversion (OWRD) summarized by tributary and day of the
 # year, and compared with gage flow. Follows the entrainment model Jim wrote
-# (salmon-dsm/R/entrainment_model.R), using the same six sources.
+# (salmon-dsm/R/entrainment_model.R), using the same six sources, plus Spencer Creek.
 #
 # The raw records are pulled in diversion-data-pull.R (object `divs`).
 # The rates are what the water rights allow, not measured diversions.
@@ -19,18 +19,20 @@ trib_lookup <- tribble(
   "SPRAGUE RIVER",            "sprague",
   "WILLIAMSON RIVER",         "williamson",
   "WOOD RIVER",               "wood",
-  "ANNIE CREEK",              "wood"
+  "ANNIE CREEK",              "wood",
+  "SPENCER CREEK",            "spencer"
 )
 
-# gage used for each tributary (same three as Jim's script)
+# gage used for each tributary (the first three are the ones in Jim's script)
 trib_gage <- tribble(
   ~tributary,   ~gage_id,
   "sprague",    "11501000",
   "williamson", "11502500", # below the Sprague, so this flow includes it
-  "wood",       "11504115"
+  "wood",       "11504115",
+  "spencer",    "11510000"
 )
 
-# complete water years to average, the years all three gages have in common
+# complete water years to average, the years all the gages have in common
 flow_start <- as.Date("2013-10-01")
 flow_end   <- as.Date("2026-09-30")
 

@@ -6,8 +6,8 @@ library(jsonlite)
 # data-raw/processing-scripts/diversion-process-data.R, which sources this script.
 #
 # These are the same layers and sources as the CSVs used in the entrainment model
-# (salmon-dsm/R/entrainment_model.R). The rates are what the water rights allow,
-# not measured diversions.
+# (salmon-dsm/R/entrainment_model.R), plus Spencer Creek. The rates are what the
+# water rights allow, not measured diversions.
 
 # Each use type is a separate numbered layer of the service. These three are the
 # "Points of Diversion - Surface" layers (surface water only).
@@ -63,10 +63,18 @@ get_pods <- function(layer_id, where = "1=1", page_size = 2000) {
 # not included.
 sources <- c("NORTH FORK SPRAGUE RIVER", "SOUTH FORK SPRAGUE RIVER", "SPRAGUE RIVER",
              "ANNIE CREEK", "WOOD RIVER", "WILLIAMSON RIVER")
-# builds the filter: source IN ('NORTH FORK SPRAGUE RIVER', ...)
-where <- paste0("source IN (", paste0("'", sources, "'", collapse = ","), ")")
+#
+# Spencer Creek is pulled too, but is deliberately not in `sources`. Other creeks in
+# Oregon are also named Spencer (for example, one that flows to the Siletz River),
+# and `sources` only matches on the name. So it has its own condition in the filter
+# below, which also requires the receiving water (`tributary_to`) to be the Klamath.
+
+# the filter sent to the service (an SQL WHERE clause):
+# source IN ('NORTH FORK SPRAGUE RIVER', ...) OR (Spencer Creek on the Klamath)
+owrd_filter <- paste0("source IN (", paste0("'", sources, "'", collapse = ","), ")",
+                      " OR (source = 'SPENCER CREEK' AND tributary_to LIKE 'KLAMATH%')")
 
 # pull each layer and stack the results. A layer with no matching records returns
 # NULL and adds nothing (currently the case for Agriculture). The use type of each
 # record is in `use_code_description`.
-divs <- do.call(rbind, lapply(layers, get_pods, where = where))
+divs <- do.call(rbind, lapply(layers, get_pods, where = owrd_filter))

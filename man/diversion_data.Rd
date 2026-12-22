@@ -7,7 +7,7 @@
 \format{
 A tibble with one row per tributary and day of a 365-day year
 \itemize{
-\item \code{tributary}: \code{"sprague"}, \code{"williamson"} or \code{"wood"}
+\item \code{tributary}: \code{"sprague"}, \code{"williamson"}, \code{"wood"} or \code{"spencer"}
 \item \code{doy}: day of the year (1-365); February 29 is left out
 \item \code{salmon_day}: day of the salmon year, where August 1 is 1
 \item \code{month}: calendar month (1-12)
@@ -39,6 +39,7 @@ with mean daily gage flow for water years 2014-2026 (2013-10-01 to 2026-09-30). 
 day from its season begin date to its end date.
 Rates are what the water rights allow, not measured diversions, so a proportion can exceed 1.
 Tributaries are assigned by water source: \code{"sprague"} (Sprague River and its North and South
-Forks), \code{"williamson"} (Williamson River) and \code{"wood"} (Wood River and Annie Creek).
+Forks), \code{"williamson"} (Williamson River) and \code{"wood"} (Wood River and Annie Creek), and \code{"spencer"} (Spencer Creek, which flows to the
+Klamath River).
 }
 \keyword{datasets}
