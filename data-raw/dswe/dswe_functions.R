@@ -1,3 +1,5 @@
+source(here::here("data-raw", "dswe", "dswe_classify.R"))
+
 # ------------------------------------------------------------
 # Helpers (put these once in your script, above the main function)
 # ------------------------------------------------------------
@@ -100,8 +102,17 @@ extract_dswe_timeseries <- function(
     chunk_small = 40,
     chunk_large = 15,
     tile_small = 4,
-    tile_large = 8
+    tile_large = 8,
+    # "usgs" = published DSWE; "legacy" = logic used before the fix
+    method = c("usgs", "legacy"),
+    # classes summed into water_percent (4 = low confidence, excluded)
+    water_classes = 1:3,
+    # treat snow/ice pixels (QA_PIXEL bit 5) as not observed
+    mask_snow = TRUE,
+    # drop scenes where less than this share of the box is clear and snow-free
+    min_valid_frac = 0.5
 ) {
+  method <- match.arg(method)
   # packages used later
   if (!requireNamespace("dplyr", quietly = TRUE)) stop("Install dplyr")
   if (!requireNamespace("tidyr", quietly = TRUE)) stop("Install tidyr")
@@ -159,48 +170,17 @@ extract_dswe_timeseries <- function(
   # ---------------------------------------------------------------------------
   # DSWE Algorithm
   # ---------------------------------------------------------------------------
-  calculate_dswe <- function(image) {
-    # Scale optical bands (Landsat C2 L2 scaling factors)
-    optical <- image$select("SR_B.")$multiply(0.0000275)$add(-0.2)
+  dswe_scene <- function(image) {
+    # Landsat 8/9: B2..B7 -> blue..swir2, C2 L2 scaling
+    optical <- image$select(as.list(paste0("SR_B", 2:7)), as.list(COMMON_BANDS))$
+      multiply(0.0000275)$add(-0.2)
 
-    # Landsat 8/9 mapping: Blue=B2, Green=B3, Red=B4, NIR=B5, SWIR1=B6, SWIR2=B7
-    blue <- optical$select("SR_B2")
-    green <- optical$select("SR_B3")
-    nir <- optical$select("SR_B5")
-    swir1 <- optical$select("SR_B6")
-    swir2 <- optical$select("SR_B7")
+    # QA_PIXEL bits 0-4: fill, dilated cloud, cirrus, cloud, shadow; 5: snow
+    clear <- image$select("QA_PIXEL")$bitwiseAnd(if (mask_snow) 63L else 31L)$eq(0L)
 
-    # Indices
-    mndwi <- green$subtract(swir1)$divide(green$add(swir1))$rename("mndwi")
-    mbsrv <- green$add(swir1)$rename("mbsrv")
-    mbsrn <- nir$add(swir1)$rename("mbsrn")
-    ndvi  <- nir$subtract(blue)$divide(nir$add(blue))$rename("ndvi")
-    awesh <- blue$add(green$multiply(2.5))$
-      subtract(nir$multiply(1.5))$
-      subtract(swir1$multiply(0.25))$
-      subtract(swir2$multiply(0.25))$
-      rename("awesh")
-
-    # DSWE tests
-    test1 <- mndwi$gt(0.124)
-    test2 <- mbsrv$gt(mbsrn)
-    test3 <- awesh$gt(0)
-    test4 <- mndwi$gt(-0.44)$And(swir1$lt(0.09))$And(nir$lt(0.15))$And(ndvi$lt(0.7))
-    test5 <- mndwi$gt(-0.5)$And(swir1$lt(0.3))$And(swir2$lt(0.1))$And(nir$lt(0.25))
-
-    # DSWE classes
-    dswe <- ee$Image(0)$
-      where(test1, 1)$
-      where(test1$And(test2)$And(test3), 1)$
-      where(test5, 2)$
-      where(test1$And(test2$Not())$And(test3), 3)$
-      rename("dswe")
-
-    # Cloud mask from QA_PIXEL (keep clear)
-    qa <- image$select("QA_PIXEL")
-    cloud_mask <- qa$bitwiseAnd(31)$eq(0)
-
-    dswe$updateMask(cloud_mask)$copyProperties(image, image$propertyNames())
+    calculate_dswe(optical, method)$
+      updateMask(clear)$
+      copyProperties(image, image$propertyNames())
   }
 
   # ---------------------------------------------------------------------------
@@ -234,7 +214,7 @@ extract_dswe_timeseries <- function(
 
   # Apply DSWE
   cat("Computing DSWE for all images...\n")
-  dswe_collection <- landsat$map(calculate_dswe)
+  dswe_collection <- landsat$map(dswe_scene)
 
   # ---------------------------------------------------------------------------
   # Extract Time Series (robust: ONE reduceRegion per image)
@@ -246,15 +226,21 @@ extract_dswe_timeseries <- function(
     dswe <- image$select("dswe")
 
     # 0/1 mask bands
-    water <- dswe$gte(1)$And(dswe$lte(3))$rename("water")
+    water <- dswe$remap(as.list(as.integer(water_classes)),
+                        as.list(rep(1L, length(water_classes))), 0L)$
+      rename("water")
     c1 <- dswe$eq(1)$rename("class1")
     c2 <- dswe$eq(2)$rename("class2")
     c3 <- dswe$eq(3)$rename("class3")
+    c4 <- dswe$eq(4)$rename("class4")
 
     # valid pixel counter: constant 1 masked to valid dswe pixels
     valid <- ee$Image$constant(1)$updateMask(dswe$mask())$rename("valid")
 
-    stacked <- ee$Image$cat(list(water, c1, c2, c3, valid))
+    # every pixel in the box, observed or not (denominator for valid_frac)
+    all_px <- ee$Image$constant(1)$rename("all")
+
+    stacked <- ee$Image$cat(list(water, c1, c2, c3, c4, valid, all_px))
 
     # mean -> percent; sum(valid) -> total pixels (in one call)
     reducer <- ee$Reducer$mean()$combine(
@@ -274,10 +260,12 @@ extract_dswe_timeseries <- function(
     ee$Feature(NULL, list(
       date = date_str,
       total_pixels = stats$get("valid_sum"),
+      valid_frac = ee$Number(stats$get("valid_sum"))$divide(stats$get("all_sum")),
       water_percent = stats$get("water_mean"),
       class1_percent = stats$get("class1_mean"),
       class2_percent = stats$get("class2_mean"),
-      class3_percent = stats$get("class3_mean")
+      class3_percent = stats$get("class3_mean"),
+      class4_percent = stats$get("class4_mean")
     ))
   }
 
@@ -307,10 +295,12 @@ extract_dswe_timeseries <- function(
     data.frame(
       date = as.Date(date_str),
       total_pixels = if (is.null(props$total_pixels)) NA else as.numeric(props$total_pixels),
+      valid_frac = if (is.null(props$valid_frac)) NA else as.numeric(props$valid_frac),
       water_percent = if (is.null(props$water_percent)) NA else as.numeric(props$water_percent),
       class1_percent = if (is.null(props$class1_percent)) NA else as.numeric(props$class1_percent),
       class2_percent = if (is.null(props$class2_percent)) NA else as.numeric(props$class2_percent),
       class3_percent = if (is.null(props$class3_percent)) NA else as.numeric(props$class3_percent),
+      class4_percent = if (is.null(props$class4_percent)) NA else as.numeric(props$class4_percent),
       stringsAsFactors = FALSE
     )
   }
@@ -319,6 +309,11 @@ extract_dswe_timeseries <- function(
     dplyr::filter(!is.na(date)) %>%
     dplyr::arrange(date) %>%
     dplyr::filter(!is.na(water_percent))
+
+  n_low <- sum(ts_df$valid_frac < min_valid_frac)
+  cat(sprintf("Dropping %d of %d scenes with less than %.0f%% of the box clear\n",
+              n_low, nrow(ts_df), 100 * min_valid_frac))
+  ts_df <- dplyr::filter(ts_df, valid_frac >= min_valid_frac)
 
   cat("\nData extraction complete!\n")
   cat("Total observations (valid rows):", nrow(ts_df), "\n\n")
@@ -405,6 +400,7 @@ extract_dswe_timeseries <- function(
       mean_class1 = mean(class1_percent, na.rm = TRUE),
       mean_class2 = mean(class2_percent, na.rm = TRUE),
       mean_class3 = mean(class3_percent, na.rm = TRUE),
+      mean_class4 = mean(class4_percent, na.rm = TRUE),
       sd_water = sd(water_percent, na.rm = TRUE),
       n_obs = dplyr::n(),
       .groups = "drop"
@@ -443,7 +439,8 @@ extract_dswe_timeseries <- function(
       max_water = max(water_percent, na.rm = TRUE) * 100,
       mean_class1 = mean(class1_percent, na.rm = TRUE) * 100,
       mean_class2 = mean(class2_percent, na.rm = TRUE) * 100,
-      mean_class3 = mean(class3_percent, na.rm = TRUE) * 100
+      mean_class3 = mean(class3_percent, na.rm = TRUE) * 100,
+      mean_class4 = mean(class4_percent, na.rm = TRUE) * 100
     )
 
   cat("\nSummary Statistics:\n")

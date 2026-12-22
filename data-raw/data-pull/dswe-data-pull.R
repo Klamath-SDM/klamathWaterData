@@ -23,7 +23,7 @@ library(lubridate)
 #   ee_check()
 #
 #   run the following script if ee_Authenticate is providing an SSL error:
-#   py_run_file("data-raw/dswe/ee_auth.py")
+#   py_run_file(here::here("data-raw", "dswe", "ee_auth.py"))
 #
 # 1) Remove cached EE creds rgee is looking at
 #   ee_clean_user_credentials(user = "maddeewiggins")
