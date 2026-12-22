@@ -570,26 +570,29 @@
 "weather_data"
 
 #' @name diversion_data
-#' @title Water right diversion rates by tributary and month
+#' @title Water right diversion rates by tributary and day of the year
 #' @description Surface water points of diversion for agriculture, irrigation and livestock from the
-#' Oregon Water Resources Department (OWRD), totaled by tributary and month and compared with mean
-#' monthly gage flow for water years 2014-2026 (2013-10-01 to 2026-09-30). A right counts in every
-#' month of its season.
+#' Oregon Water Resources Department (OWRD), totaled by tributary and day of the year and compared
+#' with mean daily gage flow for water years 2014-2026 (2013-10-01 to 2026-09-30). A right counts on every
+#' day from its season begin date to its end date.
 #' Rates are what the water rights allow, not measured diversions, so a proportion can exceed 1.
 #' Tributaries are assigned by water source: \code{"sprague"} (Sprague River and its North and South
 #' Forks), \code{"williamson"} (Williamson River) and \code{"wood"} (Wood River and Annie Creek).
 #'
-#' @format A tibble with one row per tributary and month
+#' @format A tibble with one row per tributary and day of a 365-day year
 #' \itemize{
 #'   \item \code{tributary}: \code{"sprague"}, \code{"williamson"} or \code{"wood"}
+#'   \item \code{doy}: day of the year (1-365); February 29 is left out
+#'   \item \code{salmon_day}: day of the salmon year, where August 1 is 1
 #'   \item \code{month}: calendar month (1-12)
-#'   \item \code{n_records}: number of diversion records active in the month
+#'   \item \code{day}: day of the month
+#'   \item \code{n_records}: number of diversion records active on the day
 #'   \item \code{rate_cfs}: summed OWRD \code{rate_cfs} field, cfs
 #'   \item \code{rate_cfs_est}: summed OWRD \code{rate_cfs_est} field, cfs
 #'   \item \code{max_rate_cfs}: summed OWRD \code{max_rate_cfs} field, cfs
 #'   \item \code{gage_id}: USGS gage used for flow. The Williamson gage (11502500) is below the
 #'     Sprague River, so its flow includes the Sprague
-#'   \item \code{mean_flow_cfs}: mean flow for the calendar month, cfs
+#'   \item \code{mean_flow_cfs}: mean flow for the calendar day, cfs
 #'   \item \code{prop_rate_cfs}: \code{rate_cfs / mean_flow_cfs}
 #'   \item \code{prop_rate_cfs_est}: \code{rate_cfs_est / mean_flow_cfs}
 #'   \item \code{prop_max_rate_cfs}: \code{max_rate_cfs / mean_flow_cfs}
