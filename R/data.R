@@ -36,7 +36,7 @@
 #' @title pH gages in the Klamath Basin watershed (HUC6 180102)
 #' @description A dataset containing metadata for pH gages located across the Klamath Basin watershed.
 #' Includes location, agency, and hydrologic unit code (HUC) information for each station.
-#' @format A tibble with 124 rows and 8 columns
+#' @format A tibble with 199 rows and 8 columns
 #' \itemize{
 #'   \item \code{location}: location associated where data was collected/where gage is located
 #'   \item \code{gage_name}: name of the gaging station
@@ -54,7 +54,7 @@
 #' @name ph_data
 #' @title Publicly available pH data in the Klamath Basin watershed (HUC6 180102)
 #' @description Mean, min and max pH data from gages across the Klamath Basin. Raw data was obtained from USGS and WQX data portals.
-#' @format A tibble with 111,594 rows and 8 columns
+#' @format A tibble with 254,766 rows and 8 columns
 #' \itemize{
 #'   \item \code{location}: location associated where data was collected/where gage is located
 #'   \item \code{gage_name}: name of the gaging station
@@ -71,7 +71,7 @@
 #' @title Flow gages in the Klamath Basin watershed (HUC6 180102)
 #' @description A dataset containing metadata for flow gages located across the Klamath Basin watershed.
 #' Includes location, agency, and hydrologic unit code (HUC) information for each station.
-#' @format A tibble with 120 rows and 8 columns
+#' @format A tibble with 121 rows and 8 columns
 #' \itemize{
 #'   \item \code{location}: location associated where data was collected/where gage is located
 #'   \item \code{gage_name}: name of the gaging station
@@ -109,33 +109,81 @@
 #' @title Dissolved oxygen gages in the Klamath Basin watershed (HUC6 180102)
 #' @description A dataset containing metadata for dissolved oxygen gages located across the Klamath Basin watershed.
 #' Includes location, agency, and hydrologic unit code (HUC) information for each station.
-#' @format A tibble with 131 rows and 8 columns
+#' @format A tibble with 136 rows and 9 columns
 #' \itemize{
 #'   \item \code{location}: location associated where data was collected/where gage is located
 #'   \item \code{gage_name}: name of the gaging station
-#'   \item \code{gage_id}: unique identifier for the gage
+#'   \item \code{gage_id}: unique identifier for the gage; "-depth#" is appended for gages with several measurement depths (see below)
 #'   \item \code{agency}: agency responsible for operating or maintaining the gage (e.g., USGS, Hoopa Valley Tribe (Tribal))
 #'   \item \code{latitude}: latitude coordinate of the gage location
 #'   \item \code{longitude}: longitude coordinate of the gage location
 #'   \item \code{river_mile}: closest river mile location relative to river mouth or a reference point
 #'   \item \code{huc8}: 8-digit Hydrologic Unit Code identifying the sub-basin where the gage is located
+#'   \item \code{measurement_depth}: depth of the sensor as described by USGS (e.g. "30 cm from top", "Upper"); \code{NA} when the gage has a single, unspecified depth
 #' }
+#' @section Gages with multiple measurement depths:
+#' Three USGS gages measure dissolved oxygen at more than one depth. All depths are
+#' included. Each depth has its own \code{gage_id}, made by adding "-depth1",
+#' "-depth2", ... to the USGS station number, so filtering by one \code{gage_id}
+#' never mixes depths. The depth is described in \code{measurement_depth}, exactly
+#' as USGS labels it (no numeric depth is available for Fish Banks West).
+#' \tabular{lllll}{
+#'   \strong{USGS station} \tab \strong{Gage} \tab \strong{gage_id} \tab \strong{measurement_depth} \tab \strong{Data available} \cr
+#'   422039121513700 \tab Upper Klamath Lake - Rattlesnake Point Fish Cage \tab 422039121513700-depth1 \tab 30 cm from top \tab 2017-06-29 to 2017-09-21 \cr
+#'   \tab \tab 422039121513700-depth2 \tab 30 cm from bottom \tab 2017-06-29 to 2017-09-20 \cr
+#'   422620122004300 \tab Upper Klamath Lake - Mid-North Fish Cage \tab 422620122004300-depth1 \tab 30 cm from top \tab 2017-07-08 to 2017-09-21 \cr
+#'   \tab \tab 422620122004300-depth2 \tab 30 cm from bottom \tab 2017-07-07 to 2017-09-21 \cr
+#'   422820122032100 \tab Fish Banks West (FBW) \tab 422820122032100-depth1 \tab Upper \tab 2014-07-10 to 2017-09-20 \cr
+#'   \tab \tab 422820122032100-depth2 \tab Middle \tab 2015-07-09 to 2015-09-20 \cr
+#'   \tab \tab 422820122032100-depth3 \tab Lower \tab 2014-07-10 to 2017-09-20 \cr
+#' }
+#' Depth-specific data exist only within 2014-07-10 to 2017-09-21 (summer deployments,
+#' not continuous records). Outside that range, and for all other gages,
+#' \code{measurement_depth} is \code{NA}.
+#' All other gages have a single, unlabeled series and \code{measurement_depth} is \code{NA}.
+#' Some continuous gages in Upper Klamath Lake (for example UKL sites and the Mid-Trench,
+#' Mid-North, Eagle Point and South End of Trench upper/lower pairs) are separate gages
+#' placed at different depths; their depth is not stored in the USGS data.
 "do_gage"
 
 #' @name do_data
 #' @title Publicly available dissolved oxygen data in the Klamath Basin watershed (HUC6 180102)
 #' @description Mean, min and max dissolved oxygen data from gages across the Klamath Basin. Raw data was obtained from USGS and WQX data portals.
-#' @format A tibble with 386,957 rows and 8 columns
+#' @format A tibble with 404,306 rows and 9 columns
 #' \itemize{
 #'   \item \code{location}: location associated where data was collected/where gage is located
 #'   \item \code{gage_name}: name of the gaging station
-#'   \item \code{gage_id}: unique identifier for the gage
+#'   \item \code{gage_id}: unique identifier for the gage; "-depth#" is appended for gages with several measurement depths (see below)
 #'   \item \code{variable_name}: variable measured: "do"
 #'   \item \code{value}: observed value of the temperature (numeric)
 #'   \item \code{unit}: units of measurement: mg/L
 #'   \item \code{statistic}: summary statistic type: "max, "min, "mean"
 #'   \item \code{date}: date of the observation
+#'   \item \code{measurement_depth}: depth of the sensor as described by USGS (e.g. "30 cm from top", "Upper"); \code{NA} when the gage has a single, unspecified depth
 #'   }
+#' @section Gages with multiple measurement depths:
+#' Three USGS gages measure dissolved oxygen at more than one depth. All depths are
+#' included. Each depth has its own \code{gage_id}, made by adding "-depth1",
+#' "-depth2", ... to the USGS station number, so filtering by one \code{gage_id}
+#' never mixes depths. The depth is described in \code{measurement_depth}, exactly
+#' as USGS labels it (no numeric depth is available for Fish Banks West).
+#' \tabular{lllll}{
+#'   \strong{USGS station} \tab \strong{Gage} \tab \strong{gage_id} \tab \strong{measurement_depth} \tab \strong{Data available} \cr
+#'   422039121513700 \tab Upper Klamath Lake - Rattlesnake Point Fish Cage \tab 422039121513700-depth1 \tab 30 cm from top \tab 2017-06-29 to 2017-09-21 \cr
+#'   \tab \tab 422039121513700-depth2 \tab 30 cm from bottom \tab 2017-06-29 to 2017-09-20 \cr
+#'   422620122004300 \tab Upper Klamath Lake - Mid-North Fish Cage \tab 422620122004300-depth1 \tab 30 cm from top \tab 2017-07-08 to 2017-09-21 \cr
+#'   \tab \tab 422620122004300-depth2 \tab 30 cm from bottom \tab 2017-07-07 to 2017-09-21 \cr
+#'   422820122032100 \tab Fish Banks West (FBW) \tab 422820122032100-depth1 \tab Upper \tab 2014-07-10 to 2017-09-20 \cr
+#'   \tab \tab 422820122032100-depth2 \tab Middle \tab 2015-07-09 to 2015-09-20 \cr
+#'   \tab \tab 422820122032100-depth3 \tab Lower \tab 2014-07-10 to 2017-09-20 \cr
+#' }
+#' Depth-specific data exist only within 2014-07-10 to 2017-09-21 (summer deployments,
+#' not continuous records). Outside that range, and for all other gages,
+#' \code{measurement_depth} is \code{NA}.
+#' All other gages have a single, unlabeled series and \code{measurement_depth} is \code{NA}.
+#' Some continuous gages in Upper Klamath Lake (for example UKL sites and the Mid-Trench,
+#' Mid-North, Eagle Point and South End of Trench upper/lower pairs) are separate gages
+#' placed at different depths; their depth is not stored in the USGS data.
 "do_data"
 
 #' @name usgs_dam_removal_monitoring_layers
@@ -463,7 +511,6 @@
 #' exploratory analysis
 "keno_diversion_screening"
 
-
 #' @name snow_gage
 #' @title SNOTEL snow monitoring stations used to assess Klamath Basin snowpack
 #' @description Metadata for the 12 NRCS SNOTEL stations used by the Bureau of Reclamation to
@@ -522,3 +569,60 @@
 #' \code{data-raw/data-pull/snotel-data-pull.R} and
 #' \code{data-raw/processing-scripts/snotel-process-data.R}.
 "snow_data"
+
+#' @name weather_gage
+#' @title Weather stations near the Klamath Basin
+#' @description A dataset containing metadata for the four NOAA weather stations whose daily
+#' weather data is in \code{weather_data}. Includes location, agency, coordinates, elevation and
+#' hydrologic unit code (HUC) information for each station.
+#' \itemize{
+#'   \item USW00094236 (Klamath Falls International Airport, OR)
+#'   \item USW00024259 (Montague Siskiyou Airport, CA)
+#'   \item USR0000COAK (Oak Knoll, CA; temperature only)
+#'   \item USW00024286 (Crescent City McNamara Airport, CA)
+#'   }
+#' @format A tibble with 4 rows and 8 columns:
+#' \itemize{
+#'   \item \code{location}: town/area where the station is located
+#'   \item \code{gage_name}: name of the weather station
+#'   \item \code{gage_id}: GHCN-Daily station identifier ("USW" = airport weather station, "USR" = remote automated weather station)
+#'   \item \code{agency}: source of the data (NOAA National Centers for Environmental Information, GHCN-Daily)
+#'   \item \code{latitude}: latitude coordinate of the station
+#'   \item \code{longitude}: longitude coordinate of the station
+#'   \item \code{huc8}: 8-digit Hydrologic Unit Code identifying the sub-basin where the station is located;
+#'   NA for Crescent City, which is outside the Klamath Basin HUCs
+#'   \item \code{elevation_m}: station elevation in meters above sea level
+#'   }
+#' @source NOAA NCEI Global Historical Climatology Network - Daily \url{https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-daily}
+"weather_gage"
+
+#' @name weather_data
+#' @title Daily weather data at four stations near the Klamath Basin
+#' @description Daily precipitation, snowfall, snow depth and temperature (max, min and mean) from
+#' four NOAA weather stations (see \code{weather_gage}), pulled from the NOAA NCEI Data Service API
+#' (GHCN-Daily) for 1996-01-01 to 2026-09-30. Each station only has data from when it began
+#' reporting: Klamath Falls 1997, Crescent City 2000, Montague 2001, Oak Knoll 1996 (temperature only).
+#' Snowfall and snow depth are nearly empty at Klamath Falls and Montague. Values are left in the
+#' units pulled (millimeters and degrees Celsius).
+#'
+#' Values that failed a NOAA quality-control check are removed. NOAA publishes the mean temperature
+#' only for part of the record at the three airports (it ends in mid-2005; Oak Knoll has it for the whole
+#' record). Everywhere else it is calculated as (max + min) / 2 for days with both, and marked in
+#' \code{value_source}. NOAA's own mean temperature at the airports before 2005 is that same average rounded up
+#' to a whole degree Fahrenheit (so up to about 0.35 degrees Celsius different).
+#' @format A tibble with 156,195 rows and 9 columns
+#' \itemize{
+#'   \item \code{location}: town/area where the station is located
+#'   \item \code{gage_name}: name of the weather station
+#'   \item \code{gage_id}: GHCN-Daily station identifier
+#'   \item \code{variable_name}: variable measured: "precipitation", "snowfall", "snow depth" or "temperature"
+#'   \item \code{value}: observed value (numeric)
+#'   \item \code{unit}: units of measurement: "mm" or "celsius"
+#'   \item \code{statistic}: summary statistic type: "total" (daily total precipitation and snowfall),
+#'   "observed" (snow depth on the ground), or "max", "min", "mean" (temperature)
+#'   \item \code{date}: date of the observation
+#'   \item \code{value_source}: "NOAA" for values as published by NOAA, or "computed (TMAX+TMIN)/2" for mean
+#'   temperature calculated from the daily max and min
+#'   }
+#' @source NOAA NCEI Global Historical Climatology Network - Daily \url{https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-daily}
+"weather_data"
