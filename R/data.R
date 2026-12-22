@@ -511,6 +511,61 @@
 #' exploratory analysis
 "keno_diversion_screening"
 
+#' @name snow_gage
+#' @title SNOTEL snow monitoring stations used to assess Klamath Basin snowpack
+#' @description Metadata for the 12 NRCS SNOTEL stations used by the Bureau of Reclamation to
+#' assess snowpack in and around the Klamath Basin. Station metadata were retrieved with the
+#' \code{snotelr} package. Three stations (\code{442} Diamond Lake, \code{479} Fish Lk., and
+#' \code{756} Silver Creek) are located in neighboring basins (HUC8s 17100301, 17100307 and
+#' 17120005) rather than the Klamath Basin.
+#' @format A tibble with 12 rows and 8 columns
+#' \itemize{
+#'   \item \code{gage_name}: name of the SNOTEL station
+#'   \item \code{gage_id}: NRCS SNOTEL station id
+#'   \item \code{agency}: agency that operates the station (USDA Natural Resources Conservation Service)
+#'   \item \code{latitude}: latitude coordinate of the station
+#'   \item \code{longitude}: longitude coordinate of the station
+#'   \item \code{river_mile}: always \code{NA}, SNOTEL stations are not located on a stream
+#'   \item \code{huc8}: 8-digit Hydrologic Unit Code of the sub-basin where the station is located,
+#'   taken from the first 8 digits of the HUC12 code NRCS lists for the station
+#'   \item \code{location}: name of the HUC12 watershed the station is located in (as listed by NRCS)
+#' }
+#' @source USDA NRCS National Water and Climate Center SNOTEL network,
+#' \url{https://wcc.sc.egov.usda.gov/}, accessed with the \code{snotelr} R package. Station
+#' selection provided by the Bureau of Reclamation. See
+#' \code{data-raw/data-pull/snotel-data-pull.R} and
+#' \code{data-raw/processing-scripts/snotel-process-data.R}.
+"snow_gage"
+
+#' @name snow_data
+#' @title Daily SNOTEL snow and weather observations for Klamath Basin snowpack stations
+#' @description Daily snow water equivalent, snow depth, precipitation and air temperature
+#' for the 12 SNOTEL stations in \code{snow_gage}, from 1996-01-01 to 2026-09-30 (the same window
+#' as \code{weather_data}; the stations' records go back to 1978 and are clipped to this window).
+#' Values are converted to metric by \code{snotelr} (depths and precipitation in mm, temperature in
+#' degrees Celsius). Days with no reading for a variable are not included.
+#'
+#' Data are otherwise as provided by NRCS and have not been quality controlled here.
+#' @format A tibble with 908,215 rows and 8 columns
+#' \itemize{
+#'   \item \code{location}: name of the HUC12 watershed the station is located in
+#'   \item \code{gage_name}: name of the SNOTEL station
+#'   \item \code{gage_id}: NRCS SNOTEL station id
+#'   \item \code{variable_name}: variable measured: "snow water equivalent", "snow depth",
+#'   "cumulative precipitation" (water year total, resets to 0 on October 1), "precipitation"
+#'   (daily), or "air temperature"
+#'   \item \code{value}: observed value (numeric)
+#'   \item \code{unit}: units of measurement: "mm" or "celsius"
+#'   \item \code{statistic}: "value" for the daily reading (snow water equivalent, snow depth and
+#'   cumulative precipitation), "total" for daily precipitation, and "maximum", "minimum" or
+#'   "mean" for daily air temperature
+#'   \item \code{date}: date of the observation
+#' }
+#' @source USDA NRCS National Water and Climate Center SNOTEL network,
+#' \url{https://wcc.sc.egov.usda.gov/}, accessed with the \code{snotelr} R package. See
+#' \code{data-raw/data-pull/snotel-data-pull.R} and
+#' \code{data-raw/processing-scripts/snotel-process-data.R}.
+"snow_data"
 
 #' @name weather_gage
 #' @title Weather stations near the Klamath Basin
