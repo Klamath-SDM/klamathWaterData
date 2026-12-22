@@ -540,16 +540,13 @@
 #' @name snow_data
 #' @title Daily SNOTEL snow and weather observations for Klamath Basin snowpack stations
 #' @description Daily snow water equivalent, snow depth, precipitation and air temperature
-#' for the 12 SNOTEL stations in \code{snow_gage}. Data span each station's full period of
-#' record (starting in October 1978 or October 1979). Values are converted to metric by
-#' \code{snotelr} (depths and precipitation in mm, temperature in degrees Celsius). Days with
-#' no reading for a variable are not included.
+#' for the 12 SNOTEL stations in \code{snow_gage}, from 1996-01-01 to 2026-09-30 (the same window
+#' as \code{weather_data}; the stations' records go back to 1978 and are clipped to this window).
+#' Values are converted to metric by \code{snotelr} (depths and precipitation in mm, temperature in
+#' degrees Celsius). Days with no reading for a variable are not included.
 #'
-#' Data are as provided by NRCS and have not been quality controlled here. In particular,
-#' some air temperature values are exactly -50 or 50 degrees Celsius and appear to be sensor
-#' error codes, and a small number of other temperature values are implausible. Check values
-#' before using them in analysis.
-#' @format A tibble with 1,226,994 rows and 8 columns
+#' Data are otherwise as provided by NRCS and have not been quality controlled here.
+#' @format A tibble with 908,215 rows and 8 columns
 #' \itemize{
 #'   \item \code{location}: name of the HUC12 watershed the station is located in
 #'   \item \code{gage_name}: name of the SNOTEL station

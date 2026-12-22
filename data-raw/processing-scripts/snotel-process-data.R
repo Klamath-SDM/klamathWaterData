@@ -2,6 +2,11 @@ library(tidyverse)
 
 source(here::here("data-raw", "data-pull", "snotel-data-pull.R"))
 
+# Standardized window, same as weather_data (see weather-data-pull.R). snotel_download()
+# returns each station's full period of record (back to 1978), so it is clipped here.
+start_date <- as.Date("1996-01-01")
+end_date   <- as.Date("2026-09-30")
+
 # snow_df (sourced above) is wide: one row per site per day with one column per
 # measurement. Below it is reshaped into the same two-table format used by
 # temperature_data / temperature_gage (and the other water data sets):
@@ -90,8 +95,42 @@ snow_data <- snow_df |>
   select(location, gage_name, gage_id, variable_name, value, unit, statistic, date) |>
   glimpse()
 
+# keep only the standard window
+snow_data <- snow_data |>
+  filter(date >= start_date, date <= end_date)
+
+# QC plots
+
 snow_data |>
   filter(variable_name == "snow water equivalent") |>
+  ggplot() +
+  geom_line(aes(x = date, y = value)) +
+  facet_wrap(~location + variable_name) +
+  theme_minimal()
+
+snow_data |>
+  filter(variable_name == "air temperature") |>
+  ggplot() +
+  geom_line(aes(x = date, y = value, color = statistic), alpha = 0.5) +
+  facet_wrap(~location + variable_name) +
+  theme_minimal()
+
+snow_data |>
+  filter(variable_name == "snow depth") |>
+  ggplot() +
+  geom_line(aes(x = date, y = value)) +
+  facet_wrap(~location + variable_name) +
+  theme_minimal()
+
+snow_data |>
+  filter(variable_name == "precipitation") |>
+  ggplot() +
+  geom_line(aes(x = date, y = value)) +
+  facet_wrap(~location + variable_name) +
+  theme_minimal()
+
+snow_data |>
+  filter(variable_name == "cumulative precipitation") |>
   ggplot() +
   geom_line(aes(x = date, y = value)) +
   facet_wrap(~location + variable_name) +
