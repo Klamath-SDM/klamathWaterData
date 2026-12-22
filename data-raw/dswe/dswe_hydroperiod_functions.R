@@ -34,17 +34,6 @@ LANDSAT_SENSORS <- list(
 HYDROPERIOD_LABELS <- c(`0` = "dry", `1` = "temporary",
                         `2` = "seasonal", `3` = "semi_permanent")
 
-# ------------------------------------------------------------------- geometry
-
-# sf polygon(s) -> single ee$Geometry (no geojsonio needed)
-sf_to_ee_geometry <- function(x) {
-  g <- sf::st_union(sf::st_make_valid(sf::st_transform(sf::st_geometry(x), 4326)))
-  path <- tempfile(fileext = ".geojson")
-  on.exit(unlink(path))
-  sf::st_write(g, path, driver = "GeoJSON", quiet = TRUE)
-  ee$Geometry(jsonlite::read_json(path)$features[[1]]$geometry)
-}
-
 # ------------------------------------------------------- 1. monthly composite
 
 # Mean (or median) clear-sky reflectance for one calendar month across the

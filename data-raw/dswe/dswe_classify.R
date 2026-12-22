@@ -1,4 +1,4 @@
-# DSWE classifier shared by dswe_functions.R (per-scene time series) and
+# DSWE classifier and area helpers shared by dswe_functions.R (per-scene time series) and
 # dswe_hydroperiod_functions.R (monthly composites).
 # Tests and recode: USGS Landsat C2 DSWE Algorithm Description Document
 # (LSDS-2084 v1.0). The USGS terrain-shadow and land-cover steps are NOT
@@ -86,4 +86,37 @@ calculate_dswe <- function(img, method = c("usgs", "legacy")) {
   # keep "no clear observation" as no-data rather than "not water"
   valid <- img$select(as.list(COMMON_BANDS))$mask()$reduce(ee$Reducer$min())
   dswe$updateMask(valid)$rename("dswe")
+}
+
+# ------------------------------------------------------------------- geometry
+
+# sf polygon(s) -> single ee$Geometry (no geojsonio needed)
+sf_to_ee_geometry <- function(x) {
+  g <- sf::st_union(sf::st_make_valid(sf::st_transform(sf::st_geometry(x), 4326)))
+  path <- tempfile(fileext = ".geojson")
+  on.exit(unlink(path))
+  sf::st_write(g, path, driver = "GeoJSON", quiet = TRUE)
+  ee$Geometry(jsonlite::read_json(path)$features[[1]]$geometry)
+}
+
+# An area given as sf polygon(s) or numeric c(west, south, east, north).
+# Returns the Earth Engine geometry, the extent as a numeric bbox and, for
+# polygons, their true area (NULL for a box).
+as_ee_area <- function(area) {
+  if (inherits(area, c("sf", "sfc"))) {
+    stopifnot(length(sf::st_geometry(area)) > 0)
+    return(list(geom = sf_to_ee_geometry(area),
+                bbox = as.numeric(sf::st_bbox(sf::st_transform(area, 4326))),
+                area_km2 = as.numeric(sum(sf::st_area(sf::st_union(
+                  sf::st_make_valid(sf::st_geometry(area)))))) / 1e6))
+  }
+  stopifnot(is.numeric(area), length(area) == 4)
+  list(geom = ee$Geometry$Rectangle(area), bbox = area)
+}
+
+# Refuge outlines used by both DSWE workflows: rivermile::klamath_refuges,
+# buffered outward. The buffer is measured in UTM zone 10N (meters).
+dswe_refuges <- function(buffer_miles = 0.5) {
+  x <- sf::st_transform(sf::st_make_valid(rivermile::klamath_refuges), 32610)
+  sf::st_transform(sf::st_buffer(x, buffer_miles * 1609.344), 4326)
 }

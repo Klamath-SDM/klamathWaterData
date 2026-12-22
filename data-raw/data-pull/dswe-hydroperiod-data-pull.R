@@ -15,7 +15,8 @@ source(here::here("data-raw", "dswe", "dswe_hydroperiod_functions.R"))
 out_dir <- here::here("data-raw", "dswe", "hydroperiod")
 dir.create(out_dir, showWarnings = FALSE)
 
-# Refuge polygons (not bounding boxes); ids match wet_surface_water$name
+# Refuge outlines buffered by 0.5 miles (not bounding boxes, unlike the WET
+# data); ids match wet_surface_water$name
 refuge_lookup <- tribble(
   ~name,                         ~orgname,
   "upper_klamath_lake_refuge",   "upper klamath national wildlife refuge",
@@ -25,7 +26,7 @@ refuge_lookup <- tribble(
   "lower_klamath_sheepy_refuge", "lower klamath national wildlife refuge",
   "klamath_marsh_refuge",        "klamath marsh national wildlife refuge"
 )
-refuges <- rivermile::klamath_refuges |>
+refuges <- dswe_refuges() |>
   inner_join(refuge_lookup, by = "orgname")
 
 # 1. Which DSWE classes count as "flooded"? ----------------------------------

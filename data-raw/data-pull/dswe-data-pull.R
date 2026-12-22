@@ -9,6 +9,7 @@ library(rgee)
 library(sf)
 library(tidyverse)
 library(lubridate)
+library(reticulate)
 
 # ============================================================================
 # SETUP: Configure Python and authenticate (do this once)
@@ -32,10 +33,10 @@ library(lubridate)
 #   ee_Authenticate(user = "maddeewiggins", quiet = FALSE)
 
 # 3. Initialize with your Google Cloud project ID (do each session):
-#  ee_Initialize(
-#   user = "maddeewiggins",
-#   project = "ee-maddeewiggins"
-# )
+ ee_Initialize(
+  user = "maddeewiggins",
+  project = "ee-maddeewiggins"
+)
 
 # ============================================================================
 
@@ -55,38 +56,41 @@ source(here::here("data-raw", "dswe", "dswe_functions.R"))
 # EXAMPLE USAGE
 # ============================================================================
 
-# Define your area of interest as bounding box
-# Format: [west, south, east, north]
-# we want refuges: Upper Klamath Lake, Lower Klamath Lake, Tule Lake, Klamath Marsh, Bear Valley, and Clear Lake
-bbox_broad <- c(-122.136971,41.737336,-121.012918, 42.677414)
-#upper_klamath_lake_bbox <- c(-122.138907,42.225167,-121.770893, 42.614644)
-upper_klamath_lake_bbox <-c(-122.107301,42.214015,-121.787324,42.602368) # This box is slightly smaller
-clear_lake_bbox <- c(-121.289207, 41.781010,-121.015256, 41.995292)
-tule_lake_bbox <- c(-121.598288, 41.800411, -121.347044, 41.995232)
-bear_valley_bbox <- c(-121.979966,42.034977,-121.889353,42.096687)
-lower_klamath_sheepy_bbox <- c(-121.851156,41.883384,-121.591674,42.033576)
-klamath_marsh_bbox <- c(-121.806202,42.827148,-121.517889,43.072530)
+# Areas of interest: rivermile::klamath_refuges outlines buffered by 0.5 miles
+# (see dswe_refuges() in data-raw/dswe/dswe_classify.R)
+refuge_area <- function(refuge) {
+  out <- dplyr::filter(dswe_refuges(),
+                       orgname == paste(refuge, "national wildlife refuge"))
+  stopifnot(nrow(out) > 0)
+  out
+}
+upper_klamath_refuge_area <- refuge_area("upper klamath")
+clear_lake_area <- refuge_area("clear lake")
+tule_lake_area <- refuge_area("tule lake")
+bear_valley_area <- refuge_area("bear valley")
+lower_klamath_sheepy_area <- refuge_area("lower klamath")
+klamath_marsh_area <- refuge_area("klamath marsh")
 
 
 # Even though the date range is pulled for 2000-2026,
 # due to filters in the function, the final date range is
 # much smaller
-start_date <- '2000-01-01'
+start_date <- '1984-01-01'
 end_date <- '2026-01-01'
 
 
-upper_klamath_lake <- extract_dswe_timeseries(
-  bbox = upper_klamath_lake_bbox,
+upper_klamath_refuge <- extract_dswe_timeseries(
+  area = upper_klamath_refuge_area,
   start_date = start_date, #'2016-10-01',
   end_date = end_date, #'2020-08-31',
   cloud_cover_threshold = 20,
-  output_prefix = "data-raw/dswe/upper_klamath_lake",
+  output_prefix = "data-raw/dswe/upper_klamath_refuge",
   create_plots = TRUE,
   save_files = TRUE
 )
 
 clear_lake <- extract_dswe_timeseries(
-  bbox = clear_lake_bbox,
+  area = clear_lake_area,
   start_date = start_date, #'2016-10-01',
   end_date = end_date, #'2023-08-31',
   cloud_cover_threshold = 20,
@@ -96,7 +100,7 @@ clear_lake <- extract_dswe_timeseries(
 )
 
 tule_lake <- extract_dswe_timeseries(
-  bbox = tule_lake_bbox,
+  area = tule_lake_area,
   start_date = start_date, #'1995-10-01',
   end_date = end_date, #'1996-08-31',
   cloud_cover_threshold = 20,
@@ -106,7 +110,7 @@ tule_lake <- extract_dswe_timeseries(
 )
 
 bear_valley <- extract_dswe_timeseries(
-  bbox = bear_valley_bbox,
+  area = bear_valley_area,
   start_date = start_date, #'2016-10-01',
   end_date = end_date, #'2020-08-31',
   cloud_cover_threshold = 20,
@@ -116,7 +120,7 @@ bear_valley <- extract_dswe_timeseries(
 )
 
 lower_klamath_sheepy <- extract_dswe_timeseries(
-  bbox = lower_klamath_sheepy_bbox,
+  area = lower_klamath_sheepy_area,
   start_date = start_date, #'2016-10-01',
   end_date = end_date, #'2020-08-31',
   cloud_cover_threshold = 20,
@@ -126,7 +130,7 @@ lower_klamath_sheepy <- extract_dswe_timeseries(
 )
 
 klamath_marsh <- extract_dswe_timeseries(
-  bbox = klamath_marsh_bbox,
+  area = klamath_marsh_area,
   start_date = start_date, #'2016-10-01',
   end_date = end_date, #'2020-08-31',
   cloud_cover_threshold = 20,
@@ -146,8 +150,8 @@ dswe_monthly_raw <- bind_rows(tule_lake$monthly |>
                              mutate(area = "Lower Klamath Sheepy"),
                           klamath_marsh$monthly |>
                             mutate(area = "Klamath Marsh"),
-                          upper_klamath_lake$monthly |>
-                            mutate(area = "Upper Klamath Lake")) |>
+                          upper_klamath_refuge$monthly |>
+                            mutate(area = "Upper Klamath Refuge")) |>
   mutate(Year = year(year_month),
          month = month(year_month)) |>
   left_join(tibble("month" = 1:12,
@@ -213,50 +217,50 @@ usethis::use_data(dswe_monthly, overwrite = TRUE)
 
 # get metadata ------------------------------------------------------------
 
-upper_klamath_lake_metadata <- get_landsat_metadata(
-  bbox = upper_klamath_lake_bbox,
+upper_klamath_refuge_metadata <- get_landsat_metadata(
+  area = upper_klamath_refuge_area,
   start_date = '1984-01-01',
   end_date = '2024-12-31',
   cloud_cover_threshold = 50  # Set higher to see all images
 )
 
 clear_lake_metadata <- get_landsat_metadata(
-  bbox = clear_lake_bbox,
+  area = clear_lake_area,
   start_date = '1984-01-01',
   end_date = '2024-12-31',
   cloud_cover_threshold = 50  # Set higher to see all images
 )
 
 tule_lake_metadata <- get_landsat_metadata(
-  bbox = tule_lake_bbox,
+  area = tule_lake_area,
   start_date = '1984-01-01',
   end_date = '2024-12-31',
   cloud_cover_threshold = 50  # Set higher to see all images
 )
 
 bear_valley_metadata <- get_landsat_metadata(
-  bbox = bear_valley_bbox,
+  area = bear_valley_area,
   start_date = '1984-01-01',
   end_date = '2024-12-31',
   cloud_cover_threshold = 50  # Set higher to see all images
 )
 
 lower_klamath_sheepy_metadata <- get_landsat_metadata(
-  bbox = lower_klamath_sheepy_bbox,
+  area = lower_klamath_sheepy_area,
   start_date = '1984-01-01',
   end_date = '2024-12-31',
   cloud_cover_threshold = 50  # Set higher to see all images
 )
 
 klamath_marsh_metadata <- get_landsat_metadata(
-  bbox = klamath_marsh_bbox,
+  area = klamath_marsh_area,
   start_date = '1984-01-01',
   end_date = '2024-12-31',
   cloud_cover_threshold = 50  # Set higher to see all images
 )
 
 # Access results
-upper_klamath_lake_metadata$date_range
+upper_klamath_refuge_metadata$date_range
 clear_lake_metadata$date_range
 tule_lake_metadata$date_range
 bear_valley_metadata$date_range

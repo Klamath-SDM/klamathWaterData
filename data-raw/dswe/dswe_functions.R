@@ -12,7 +12,8 @@ choose_aoi_mode <- function(bbox,
                             chunk_small = 40,
                             chunk_large = 15,
                             tile_small = 4,
-                            tile_large = 8) {
+                            tile_large = 8,
+                            area_km2 = NULL) {      # true polygon area, if known
   stopifnot(length(bbox) == 4)
 
   lon_min <- bbox[1]; lat_min <- bbox[2]
@@ -27,7 +28,7 @@ choose_aoi_mode <- function(bbox,
 
   width_km  <- dlon * km_per_deg_lon
   height_km <- dlat * km_per_deg_lat
-  area_km2  <- width_km * height_km
+  if (is.null(area_km2)) area_km2 <- width_km * height_km   # else use the box
 
   px_area_km2 <- (scale_small / 1000)^2
   est_pixels  <- area_km2 / px_area_km2
@@ -86,7 +87,7 @@ ee_fc_getinfo_chunked <- function(fc,
 # ------------------------------------------------------------
 
 extract_dswe_timeseries <- function(
-    bbox,
+    area,   # sf polygon(s), or numeric c(west, south, east, north)
     start_date = "2020-01-01",
     end_date = "2023-12-31",
     cloud_cover_threshold = 20,
@@ -125,12 +126,14 @@ extract_dswe_timeseries <- function(
   cat("============================================================\n")
   cat("DSWE Time Series Extraction\n")
   cat("============================================================\n")
-  cat("Bounding box:", paste(bbox, collapse = ", "), "\n")
+  ee_area <- as_ee_area(area)
+  bbox <- ee_area$bbox
+  cat("Extent:", paste(round(bbox, 6), collapse = ", "), "\n")
   cat("Requested date range:", start_date, "to", end_date, "\n")
   cat("Cloud cover threshold:", cloud_cover_threshold, "%\n\n")
 
   # AOI
-  aoi <- ee$Geometry$Rectangle(bbox)
+  aoi <- ee_area$geom
 
   # ---------------------------------------------------------------------------
   # Auto “large AOI mode” selection
@@ -155,7 +158,8 @@ extract_dswe_timeseries <- function(
       chunk_small = chunk_small,
       chunk_large = chunk_large,
       tile_small = tile_small,
-      tile_large = tile_large
+      tile_large = tile_large,
+      area_km2 = ee_area$area_km2
     )
 
     cat(sprintf("AOI approx area: %.1f km^2; est pixels @30m: %.0f\n",
@@ -340,7 +344,7 @@ extract_dswe_timeseries <- function(
       )) +
       ggplot2::labs(
         title = "Dynamic Surface Water Extent by DSWE Class",
-        subtitle = sprintf("Bounding Box: %.3f, %.3f to %.3f, %.3f | scale=%sm",
+        subtitle = sprintf("Extent: %.3f, %.3f to %.3f, %.3f | scale=%sm",
                            bbox[1], bbox[2], bbox[3], bbox[4], mode$scale),
         x = "Date",
         y = "Water Coverage (%)",
@@ -480,7 +484,7 @@ extract_dswe_timeseries <- function(
 
 # Metadata
 # Function to get metadata on available Landsat data
-get_landsat_metadata <- function(bbox,
+get_landsat_metadata <- function(area,
                                  start_date = '1984-01-01',
                                  end_date = Sys.Date(),
                                  cloud_cover_threshold = 100) {
@@ -488,11 +492,13 @@ get_landsat_metadata <- function(bbox,
   cat("============================================================\n")
   cat("Landsat Data Availability Metadata\n")
   cat("============================================================\n")
-  cat("Bounding box:", paste(bbox, collapse = ", "), "\n")
+  ee_area <- as_ee_area(area)
+  bbox <- ee_area$bbox
+  cat("Extent:", paste(round(bbox, 6), collapse = ", "), "\n")
   cat("Date range:", start_date, "to", end_date, "\n\n")
 
   # Create AOI
-  aoi <- ee$Geometry$Rectangle(bbox)
+  aoi <- ee_area$geom
 
   # Load all Landsat collections
   landsat4 <- ee$ImageCollection('LANDSAT/LT04/C02/T1_L2')$
@@ -563,7 +569,7 @@ get_landsat_metadata <- function(bbox,
       geom_text(aes(label = n_images), vjust = -0.5, size = 3) +
       labs(
         title = "Landsat Image Availability by Year",
-        subtitle = sprintf("Bounding Box: %.3f, %.3f to %.3f, %.3f",
+        subtitle = sprintf("Extent: %.3f, %.3f to %.3f, %.3f",
                            bbox[1], bbox[2], bbox[3], bbox[4]),
         x = "Year",
         y = "Number of Images",
