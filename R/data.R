@@ -623,3 +623,55 @@
 #'   }
 #' @source NOAA NCEI Global Historical Climatology Network - Daily \url{https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-daily}
 "weather_data"
+
+#' @name tule_lake_sonde_gage
+#' @title Tule Lake water quality sonde sites
+#' @description Metadata for the sites in \code{\link{tule_lake_sonde_data}}: continuous water quality
+#' sondes deployed by USFWS in Tule Lake Sump 1A.
+#' @format A tibble with 2 rows and 9 columns, matching \code{\link{do_gage}}
+#' \itemize{
+#'   \item \code{location}: location where data was collected: "tule lake"
+#'   \item \code{gage_name}: name of the sonde site
+#'   \item \code{gage_id}: USFWS site code
+#'   \item \code{agency}: agency that collected the data: "usfws"
+#'   \item \code{latitude}: latitude coordinate of the site
+#'   \item \code{longitude}: longitude coordinate of the site
+#'   \item \code{river_mile}: \code{NA}, these are lake sites
+#'   \item \code{huc8}: 8-digit Hydrologic Unit Code identifying the sub-basin where the site is located
+#'   \item \code{measurement_depth}: \code{NA}; sonde depth varies and is recorded for each reading
+#' }
+#' @source USFWS Klamath Falls, shared by Megan Skinner
+"tule_lake_sonde_gage"
+
+#' @name tule_lake_sonde_data
+#' @title Sub-daily water temperature, pH and dissolved oxygen in Tule Lake
+#' @description Continuous sonde readings from Tule Lake Sump 1A, collected by USFWS from 2024-05-14 to
+#' 2025-10-29. Readings are kept as recorded, hourly or every 30 minutes, and are not summarised by day.
+#' These data are separate from \code{\link{temperature_data}}, \code{\link{ph_data}} and
+#' \code{\link{do_data}}, which hold daily values. Data are seasonal, with no winter record.
+#' Site details are in \code{\link{tule_lake_sonde_gage}}.
+#' @format A tibble with 34,884 rows and 11 columns. The first 9 match \code{\link{do_data}}.
+#' \itemize{
+#'   \item \code{location}: location where data was collected: "tule lake"
+#'   \item \code{gage_name}: name of the sonde site
+#'   \item \code{gage_id}: USFWS site code
+#'   \item \code{variable_name}: variable measured: "temperature", "pH" or "dissolved oxygen"
+#'   \item \code{value}: observed value (numeric)
+#'   \item \code{unit}: units of measurement: "celsius", "std unit" or "mg/L"
+#'   \item \code{statistic}: "instantaneous", each row is a single reading
+#'   \item \code{date}: date of the reading
+#'   \item \code{measurement_depth}: sonde depth at the time of the reading, as text in meters (e.g.
+#'   "1.167 m"). The source describes it as typically relative rather than accurate
+#'   \item \code{time}: time of day of the reading ("HH:MM"). The source does not state a time zone
+#'   \item \code{notes}: data quality flags and field comments, separated by ";". \code{NA} when there are none
+#' }
+#' @section Data quality:
+#' \itemize{
+#'   \item Negative dissolved oxygen readings are set to 0 ("negative reading set to 0").
+#'   \item Days with readings in fewer than 24 different hours are noted as "partial day".
+#'   \item Dissolved oxygen and pH at the Donut Hole site (\code{TLNWR1a_DH}) are noted as "possible
+#'   biofouling". They are not corrected; use them with caution.
+#'   \item \code{TLNWR1a_LRI} on 2025-09-10 at 09:00 has readings at two depths. Both are kept.
+#' }
+#' @source USFWS Klamath Falls, shared by Megan Skinner
+"tule_lake_sonde_data"

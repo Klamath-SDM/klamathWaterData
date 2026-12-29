@@ -21,6 +21,12 @@ reference:
   - do_data
   - do_gage
 
+- title: Tule Lake Water Quality Sondes
+  desc: Sub-daily water temperature, pH and dissolved oxygen from USFWS sondes in Tule Lake
+  contents:
+  - tule_lake_sonde_data
+  - tule_lake_sonde_gage
+
 - title: Lake & Reservoir Water Levels
   desc: Water surface elevation data and gage metadata for Klamath Basin lakes and reservoirs
   contents:
