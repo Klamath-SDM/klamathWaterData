@@ -201,6 +201,7 @@ all_usgs_ph_data_raw <- all_usgs_ph_data_raw |>
                                                       "Mid-North - Upper  - Mdnu", "Rattlesnake Point  -  Rpt",
                                                       "Fish Banks West - Fbw") ~ "Upper Klamath Lake",
                                     station_nm == "Shoalwater Bay - Shb" ~ "Shoalwater Bay",
+                                    station_nm == "Tulelake Cn a Sheepy Ridge Pumping Sta Nr Hatfield" ~ "Tule Lake",
                                     T ~ waterbody_name)) |>
   glimpse()
 
