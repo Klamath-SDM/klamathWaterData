@@ -624,7 +624,7 @@
 #' @source NOAA NCEI Global Historical Climatology Network - Daily \url{https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-daily}
 "weather_data"
 
-#' @name tule_lake_sonde_gage
+#' @name continuous_sonde_gage
 #' @title Tule Lake water quality sonde sites
 #' @description Metadata for the sites in \code{\link{tule_lake_sonde_data}}: continuous water quality
 #' sondes deployed by USFWS in Tule Lake Sump 1A.
@@ -641,9 +641,9 @@
 #'   \item \code{measurement_depth}: \code{NA}; sonde depth varies and is recorded for each reading
 #' }
 #' @source USFWS Klamath Falls, shared by Megan Skinner
-"tule_lake_sonde_gage"
+"continuous_sonde_gage"
 
-#' @name tule_lake_sonde_data
+#' @name continuous_sonde_data
 #' @title Sub-daily water temperature, pH and dissolved oxygen in Tule Lake
 #' @description Continuous sonde readings from Tule Lake Sump 1A, collected by USFWS from 2024-05-14 to
 #' 2025-10-29. Readings are kept as recorded, hourly or every 30 minutes, and are not summarised by day.
@@ -674,4 +674,4 @@
 #'   \item \code{TLNWR1a_LRI} on 2025-09-10 at 09:00 has readings at two depths. Both are kept.
 #' }
 #' @source USFWS Klamath Falls, shared by Megan Skinner
-"tule_lake_sonde_data"
+"continuous_sonde_data"

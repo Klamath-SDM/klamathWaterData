@@ -1,9 +1,9 @@
 # Skinner refuge sonde data processing: Tule Lake (GitHub issue #81)
 #
 # Purpose
-#   Turn the readings from skinner-data-pull.R into two package datasets:
-#     tule_lake_sonde_data  one row per site / timestamp / parameter
-#     tule_lake_sonde_gage  one row per sonde site
+#   Turn the readings from continuous-sonde-data-pull.R into two package datasets:
+#     continuous_sonde_data  one row per site / timestamp / parameter
+#     continuous_sonde_gage  one row per sonde site
 #   These are kept separate from temperature_data, do_data and ph_data so the
 #   sub-daily readings are preserved. Nothing is re-pulled from USGS or WQX.
 #
@@ -35,7 +35,7 @@ library(sf)
 library(rivermile) # for klamath_hucs
 
 # creates skinner_wq_data and skinner_gage_data
-source("data-raw/data-pull/skinner-data-pull.R")
+source("data-raw/data-pull/continuous-sonde-data-pull.R")
 
 # lookup tables -----------------------------------------------------------
 
@@ -66,7 +66,7 @@ hours_per_day <- continuous |>
   group_by(site_id, date) |>
   summarise(n_hours = n_distinct(hour), .groups = "drop")
 
-tule_lake_sonde_data <- continuous |>
+continuous_sonde_data <- continuous |>
   left_join(hours_per_day, by = c("site_id", "date")) |>
   mutate(
     # one column per type of note, combined into `notes` below
@@ -108,9 +108,9 @@ tule_lake_sonde_data <- continuous |>
 # site table --------------------------------------------------------------
 
 # only the sites that have continuous readings
-tule_lake_sonde_gage <- skinner_gage_data |>
+continuous_sonde_gage <- skinner_gage_data |>
   rename(gage_id = site_id) |>
-  filter(gage_id %in% tule_lake_sonde_data$gage_id) |>
+  filter(gage_id %in% continuous_sonde_data$gage_id) |>
   left_join(site_names, by = "gage_id") |>
   # huc8 from a point-in-polygon join, as in temperature-process-data.R
   st_as_sf(coords = c("longitude", "latitude"), crs = 4326, remove = FALSE) |>
@@ -129,16 +129,16 @@ tule_lake_sonde_gage <- skinner_gage_data |>
 
 # stop before saving if a site or parameter did not match the lookup tables
 stopifnot(
-  !anyNA(tule_lake_sonde_data$gage_name),
-  !anyNA(tule_lake_sonde_data$unit),
-  !anyNA(tule_lake_sonde_gage$huc8),
-  all(tule_lake_sonde_data$gage_id %in% tule_lake_sonde_gage$gage_id)
+  !anyNA(continuous_sonde_data$gage_name),
+  !anyNA(continuous_sonde_data$unit),
+  !anyNA(continuous_sonde_gage$huc8),
+  all(continuous_sonde_data$gage_id %in% continuous_sonde_gage$gage_id)
 )
 
-glimpse(tule_lake_sonde_data)
-glimpse(tule_lake_sonde_gage)
+glimpse(continuous_sonde_data)
+glimpse(continuous_sonde_gage)
 
 # save --------------------------------------------------------------------
 
-usethis::use_data(tule_lake_sonde_data, overwrite = TRUE)
-usethis::use_data(tule_lake_sonde_gage, overwrite = TRUE)
+usethis::use_data(continuous_sonde_data, overwrite = TRUE)
+usethis::use_data(continuous_sonde_gage, overwrite = TRUE)
