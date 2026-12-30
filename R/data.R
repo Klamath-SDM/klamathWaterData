@@ -626,7 +626,7 @@
 
 #' @name continuous_sonde_gage
 #' @title Tule Lake water quality sonde sites
-#' @description Metadata for the sites in \code{\link{tule_lake_sonde_data}}: continuous water quality
+#' @description Metadata for the sites in \code{\link{continuous_sonde_data}}: continuous water quality
 #' sondes deployed by USFWS in Tule Lake Sump 1A.
 #' @format A tibble with 2 rows and 9 columns, matching \code{\link{do_gage}}
 #' \itemize{
@@ -649,7 +649,7 @@
 #' 2025-10-29. Readings are kept as recorded, hourly or every 30 minutes, and are not summarised by day.
 #' These data are separate from \code{\link{temperature_data}}, \code{\link{ph_data}} and
 #' \code{\link{do_data}}, which hold daily values. Data are seasonal, with no winter record.
-#' Site details are in \code{\link{tule_lake_sonde_gage}}.
+#' Site details are in \code{\link{continuous_sonde_gage}}.
 #' @format A tibble with 34,884 rows and 11 columns. The first 9 match \code{\link{do_data}}.
 #' \itemize{
 #'   \item \code{location}: location where data was collected: "tule lake"

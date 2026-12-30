@@ -33,7 +33,7 @@
 #
 # What this script does NOT do
 #   No quality filtering, nothing saved to data/. That is done in
-#   data-raw/processing-scripts/skinner-process-data.R.
+#   data-raw/processing-scripts/continuous-sonde-process-data.R.
 #
 # Known issues to handle in the processing script
 #   - TLNWR1a_DH ("Donut Hole"): biofouling reported May to August 2024, so its

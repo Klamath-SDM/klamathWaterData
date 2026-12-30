@@ -32,7 +32,7 @@ Continuous sonde readings from Tule Lake Sump 1A, collected by USFWS from 2024-0
 2025-10-29. Readings are kept as recorded, hourly or every 30 minutes, and are not summarised by day.
 These data are separate from \code{\link{temperature_data}}, \code{\link{ph_data}} and
 \code{\link{do_data}}, which hold daily values. Data are seasonal, with no winter record.
-Site details are in \code{\link{tule_lake_sonde_gage}}.
+Site details are in \code{\link{continuous_sonde_gage}}.
 }
 \section{Data quality}{
 

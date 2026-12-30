@@ -8,7 +8,7 @@
 #   sub-daily readings are preserved. Nothing is re-pulled from USGS or WQX.
 #
 # Run from the package root:
-#   source("data-raw/processing-scripts/skinner-process-data.R")
+#   source("data-raw/processing-scripts/continuous-sonde-process-data.R")
 #
 # Column layout
 #   The first columns of each table have the same names, order and types as

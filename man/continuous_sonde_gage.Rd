@@ -25,7 +25,7 @@ USFWS Klamath Falls, shared by Megan Skinner
 continuous_sonde_gage
 }
 \description{
-Metadata for the sites in \code{\link{tule_lake_sonde_data}}: continuous water quality
+Metadata for the sites in \code{\link{continuous_sonde_data}}: continuous water quality
 sondes deployed by USFWS in Tule Lake Sump 1A.
 }
 \keyword{datasets}
