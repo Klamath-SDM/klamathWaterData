@@ -4,7 +4,9 @@ library(dataRetrieval)
 library(rivermile)
 library(sf)
 
-
+# notes: this script was run on 12/30/2026 - the goal is to append this missing gage into temperature_data and temperature_gage
+# the reason why this was not pulled into temperature-data-pull is because karuk data is timing out and therefore pipeline is broken
+# this script serves as a temporary way to add 11488510 gage data into the package
 start_date <- as.Date("1996-01-01")
 end_date   <- as.Date("2026-09-30")
 

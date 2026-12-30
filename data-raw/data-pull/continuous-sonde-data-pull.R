@@ -1,4 +1,4 @@
-# Skinner refuge sonde data pull: Tule Lake water quality (GitHub issue #81)
+# Skinner refuge sonde data pull: Tule Lake water quality
 #
 # Purpose
 #   Read water temperature, pH and dissolved oxygen (DO) for Tule Lake from the

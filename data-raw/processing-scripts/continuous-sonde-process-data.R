@@ -1,4 +1,4 @@
-# Skinner refuge sonde data processing: Tule Lake (GitHub issue #81)
+# Skinner refuge sonde data processing: Tule Lake
 #
 # Purpose
 #   Turn the readings from continuous-sonde-data-pull.R into two package datasets:
@@ -28,7 +28,6 @@
 #   - TLNWR1a_LRI on 2025-09-10 09:00 has readings at two depths. Both are kept;
 #     `measurement_depth` tells them apart. Still to be confirmed with Skinner.
 #
-# Publication of these data still needs to be confirmed with Megan Skinner.
 
 library(tidyverse)
 library(sf)
