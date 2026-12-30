@@ -6,6 +6,15 @@
 
 COMMON_BANDS <- c("blue", "green", "red", "nir", "swir1", "swir2")
 
+# Collection 2 Level-2 collections; `bands` are listed in COMMON_BANDS order
+LANDSAT_SENSORS <- list(
+  LT04 = list(id = "LANDSAT/LT04/C02/T1_L2", bands = c("SR_B1", "SR_B2", "SR_B3", "SR_B4", "SR_B5", "SR_B7")),
+  LT05 = list(id = "LANDSAT/LT05/C02/T1_L2", bands = c("SR_B1", "SR_B2", "SR_B3", "SR_B4", "SR_B5", "SR_B7")),
+  LE07 = list(id = "LANDSAT/LE07/C02/T1_L2", bands = c("SR_B1", "SR_B2", "SR_B3", "SR_B4", "SR_B5", "SR_B7")),
+  LC08 = list(id = "LANDSAT/LC08/C02/T1_L2", bands = c("SR_B2", "SR_B3", "SR_B4", "SR_B5", "SR_B6", "SR_B7")),
+  LC09 = list(id = "LANDSAT/LC09/C02/T1_L2", bands = c("SR_B2", "SR_B3", "SR_B4", "SR_B5", "SR_B6", "SR_B7"))
+)
+
 # Diagnostic code -> interpreted class. Digits read test5..test1.
 # 0 not water, 1 water (high conf.), 2 water (moderate conf.),
 # 3 partial surface water, conservative ("potential wetland"),

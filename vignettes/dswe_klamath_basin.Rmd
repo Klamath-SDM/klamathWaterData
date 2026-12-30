@@ -6,154 +6,339 @@ title: "Dynamic Surface Water Extent (DSWE) Data for the Klamath Basin"
 ```{r include=FALSE}
 knitr::opts_chunk$set(
   collapse = TRUE,
-  warning = FALSE, 
+  warning = FALSE,
   message = FALSE,
   echo = FALSE,
-  comment = "#>", 
-  fig.width=8, fig.height=5)
+  comment = "#>",
+  fig.width = 9, fig.height = 5.5)
+
+library(dplyr)
+library(ggplot2)
+
+load("../data/dswe_monthly.rda")
+source("../data-raw/dswe/dswe_classify.R")
+
+area_names <- c(
+  "bear valley national wildlife refuge" = "Bear Valley",
+  "clear lake national wildlife refuge" = "Clear Lake",
+  "klamath marsh national wildlife refuge" = "Klamath Marsh",
+  "lower klamath national wildlife refuge" = "Lower Klamath Sheepy",
+  "tule lake national wildlife refuge" = "Tule Lake",
+  "upper klamath national wildlife refuge" = "Upper Klamath Refuge"
+)
+refuges <- dswe_refuges()
+refuges$area <- unname(area_names[refuges$orgname])
+
+file_stem <- c(
+  "Bear Valley" = "bear_valley", "Clear Lake" = "clear_lake",
+  "Klamath Marsh" = "klamath_marsh", "Lower Klamath Sheepy" = "lower_klamath_sheepy",
+  "Tule Lake" = "tule_lake", "Upper Klamath Refuge" = "upper_klamath_refuge"
+)
+scenes <- bind_rows(lapply(names(file_stem), function(a) {
+  read.csv(file.path("../data-raw/dswe", paste0(file_stem[a], "_timeseries.csv"))) |>
+    mutate(area = a)
+}))
 ```
 
 # Overview
 
-This vignette documents the **Dynamic Surface Water Extent Science (DSWE)** dataset
-for the **Klamath Basin**, derived from the **Landsat Collection 2 Level-3 DSWE
-Science Product** using the official USGS DSWE algorithm.
+`dswe_monthly` holds monthly estimates of surface water for six wildlife refuges
+in the Klamath Basin, `r min(dswe_monthly$year)` to `r max(dswe_monthly$year)`.
+Each value is the percent of a refuge that Landsat imagery shows as water.
 
-The dataset summarizes surface water presence across seven wildlife refuges in the
-Klamath Basin using daily Landsat imagery processed through **Google Earth Engine
-(GEE)** and accessed via the R package **rgee**.
+Water is detected with the tests of the USGS Dynamic Surface Water Extent (DSWE)
+algorithm. We apply those tests ourselves to Landsat Collection 2 Level-2
+surface reflectance in Google Earth Engine. This is **not** the USGS Level-3 DSWE
+science product, and it leaves out some of that product's filtering (see
+[What is not applied](#what-is-not-applied)).
 
-The analysis focuses on **water presence classes 1, 2, and 3**, which together
-characterize inundation extent across a range of detection confidence levels.
+For a comparison with the Intermountain West (WET) layers, and for the
+hydroperiod method, see `vignettes/dswe_vs_wet.Rmd`.
 
-# DSWE Product Description
-
-The DSWE product provides three interpreted outputs, each with increasing levels of
-filtering:
-
-- **INTR** – Interpreted (raw)
-- **INTSM** – Interpreted with spectral masks
-- **INWAM** – Interpreted with all masks applied
-
-This dataset uses the **INWAM** layer, the most refined DSWE product, which applies
-comprehensive filtering for clouds, cloud shadows, terrain effects, and non-water
-land cover.
-
-# INWAM Pixel Value Interpretation
-
-The INWAM layer classifies each pixel using values from 0–255. Water presence is
-indicated by pixel values **1, 2, and 3**, which are the focus of this dataset.
-
-## Table 1. INWAM Layer Categories
-
-| Pixel Value | Interpretation                      | Water Confidence / Classification |
-|------------|--------------------------------------|----------------------------------|
-| 0          | Not water                            | No water detected or masked      |
-| 1          | Water – high confidence              | 4–5 diagnostic tests true        |
-| 2          | Water – moderate confidence          | 3 diagnostic tests true          |
-| 3          | Partial surface water (conservative) | Conservative wetland detection   |
-| 4          | Partial surface water (aggressive)   | Low confidence detection         |
-| 9          | Cloud / cloud shadow                 | QA-masked                        |
-| 255        | Fill                                 | No data                           |
-
-Only pixel values **1, 2, and 3** are retained in the summarized dataset.
-
-# Study Area: Klamath Basin Water Refuges
-
-Surface water was summarized for the following seven areas, defined using bounding
-boxes.
-
-## Table 2. Refuges and Bounding Boxes
-
-| Refuge Name                 | Bounding Box (lat, lon) |
-|----------------------------|--------------------------|
-| Upper Klamath Lake          | 42.214015, -122.107301 → 42.602368,-121.787324  |
-| Clear Lake                  | 41.781010, −121.289207 → 41.995292, −121.015256 |
-| Tule Lake                   | 41.800411, −121.598288 → 41.995232, −121.347044 |
-| Bear Valley                 | 42.034977, −121.979966 → 42.096687, −121.889353 |
-| Lower Klamath + Sheepy Lake | 41.883384, −121.851156 → 42.033576, −121.591674 |
-| Klamath Marsh               | 42.827148, −121.806202 → 43.072530, −121.517889 |
-| Broad Area (entire basin)   | 41.737336, −122.136971 → 42.677414, −121.012918 |
-
-Bounding boxes were defined using `bboxfinder.com`.
-
-# Data Access Requirements
-
-## Google Earth Engine
-
-Accessing this dataset **requires a Google account** with permission to use
-**Google Earth Engine**.
-
-## Required R Packages
-
-```{r eval=FALSE}
-library(rgee)
-library(dplyr)
-library(lubridate)
+```{r echo=TRUE, eval=FALSE}
+library(klamathWaterData)
+dplyr::filter(dswe_monthly, area == "Tule Lake", year == 2013)
 ```
 
-Before running any Earth Engine operations, users must authenticate:
+# Study area
 
-```{r eval=FALSE}
-rgee::ee_Initialize()
+The areas are the `rivermile::klamath_refuges` outlines, each buffered by 0.5
+miles. The buffer takes in some land and water outside the refuge boundary.
+
+Some refuges are made of several separate parcels.
+
+```{r fig.height=6}
+ggplot(refuges) +
+  geom_sf(aes(fill = area)) +
+  labs(x = NULL, y = NULL, fill = NULL, title = "Buffered refuge outlines") +
+  theme_minimal()
 ```
 
-# Data Processing Workflow
+```{r}
+data.frame(
+  Refuge = refuges$area,
+  `Area analyzed (km2)` = round(as.numeric(sf::st_area(refuges)) / 1e6),
+  check.names = FALSE
+) |>
+  arrange(Refuge) |>
+  knitr::kable()
+```
 
-1. Landsat Collection 2 imagery was accessed via Google Earth Engine.
-2. Daily DSWE classifications were computed using the USGS DSWE algorithm.
-3. INWAM pixel values **1, 2, and 3** were extracted.
-4. Cloud-contaminated scenes were excluded.
-5. Daily results were aggregated to monthly summaries.
-6. Percent surface water coverage was calculated per refuge.
+# How the data are made
 
-## Temporal Coverage
+## 1. Images
 
-- **Start date:** March, 2013 
-- **End date:** December, 2025
+| Satellite | Launched | Camera | Years used here | Scenes used |
+|---|---|---|---|---|
+```{r results='asis'}
+by_sensor <- scenes |>
+  group_by(sensor) |>
+  summarise(first = substr(min(date), 1, 4), last = substr(max(date), 1, 4),
+            n = n(), .groups = "drop")
+launched <- c(LANDSAT_4 = "1982", LANDSAT_5 = "1984", LANDSAT_7 = "1999",
+              LANDSAT_8 = "2013", LANDSAT_9 = "2021")
+camera <- c(LANDSAT_4 = "TM", LANDSAT_5 = "TM", LANDSAT_7 = "ETM+",
+            LANDSAT_8 = "OLI", LANDSAT_9 = "OLI-2")
+cat(sprintf("| %s | %s | %s | %s to %s | %s |",
+            sub("LANDSAT_", "Landsat ", by_sensor$sensor),
+            launched[by_sensor$sensor], camera[by_sensor$sensor],
+            by_sensor$first, by_sensor$last,
+            format(by_sensor$n, big.mark = ",", trim = TRUE)), sep = "\n")
+```
 
-Not all months contain observations due to cloud cover and Landsat overpass
-availability.
+A scene seen by more than one refuge is counted once for each. Only scenes with
+less than 20% cloud cover (the whole Landsat scene) are read.
 
-# Output Structure
+### How the Landsat satellites differ
 
-The final dataset contains monthly summaries with the following variables:
+The satellites do the same job, and newer ones carry better cameras. All the
+ones used here record 30 m pixels in the six bands the tests need, and each
+revisits a place every 16 days. Landsat 6 is missing because it failed at launch.
 
-| Column Name        | Description |
-|--------------------|-------------|
-| area               | Refuge or analysis area |
-| year               | Calendar year |
-| month              | Calendar month |
-| mean_total_water   | Mean % area with Class 1–3 water |
-| sd_total_water     | Standard deviation of total water |
-| mean_class1        | Mean % high-confidence water |
-| mean_class2        | Mean % moderate-confidence water |
-| mean_class3        | Mean % partial surface water |
-| n                  | Number of cloud-free Landsat images |
+* **Older and newer cameras.** TM (Landsat 4 and 5) and ETM+ (Landsat 7) are
+  very similar. OLI and OLI-2 (Landsat 8 and 9) record finer differences in
+  brightness and use slightly different wavelength ranges, so the same water can
+  give a slightly different result. We do not correct for this; see
+  [Limitations](#limitations) for how far apart the sensor groups are.
+* **Landsat 7 gaps.** A part called the scan line corrector failed in May 2003,
+  leaving striped gaps in every later image. The rest of each image is used.
+* **Coverage.** Early years have fewer images, so those monthly values rest on
+  less information.
 
-All percentage values range from **0–100**.
+Be careful reading small changes over time, especially around 2013, as real
+changes in water.
 
-# Results Summary (2013–2025)
+## 2. Pixels
 
-Monthly summaries show strong seasonal variability across refuges, with:
+Reflectance is rescaled (`value * 0.0000275 - 0.2`). Pixels flagged in
+`QA_PIXEL` as fill, dilated cloud, cirrus, cloud, cloud shadow or snow are
+treated as **not observed**.
 
-- Near-complete inundation during winter months in some years
-- Persistent low-level water presence in summer months
-- High interannual variability driven by hydrology and management practices
+Five tests are then applied to each 30 m pixel:
 
-These summaries support comparative analyses of wetland extent, seasonal inundation
-patterns, and long-term trends across the Klamath Basin.
+```
+MNDWI = (green - swir1) / (green + swir1)
+AWEsh = blue + 2.5*green - 1.5*(nir + swir1) - 0.25*swir2
+NDVI  = (nir - red) / (nir + red)
 
-# Limitations and Notes
+Test 1: MNDWI > 0.124
+Test 2: green + red > nir + swir1
+Test 3: AWEsh > 0
+Test 4: MNDWI > -0.44 and swir1 < 0.09 and nir < 0.15 and NDVI < 0.7
+Test 5: MNDWI > -0.50 and blue < 0.1 and swir1 < 0.3 and swir2 < 0.1 and nir < 0.25
+```
 
-- Only Landsat scenes with minimal cloud cover are included.
-- DSWE Class 4 (aggressive partial water) is excluded to reduce false positives.
-- Bulk USGS DSWE downloads and non-R implementations were not evaluated.
-- Results reflect surface water presence, not depth or volume.
-- Due to substantial data transfer and processing requirements, the current results are restricted to four of the six wildlife refuges and cover the 2013–2025 period.
-- This dataset is provided as a representative sample of the full DSWE processing workflow.
+The combination of tests passed gives the class:
 
-# Citation
+| Class | Meaning | Tests passed | Counted as water |
+|---|---|---|---|
+| 0 | Not water | None, or only one of tests 1 to 4 | No |
+| 1 | Water, high confidence | Four or five | Yes |
+| 2 | Water, moderate confidence | Three | Yes |
+| 3 | Partial surface water, conservative ("potential wetland") | Only tests 4 and 5 | Yes |
+| 4 | Partial surface water, aggressive (low confidence) | Other pairs, or only test 5 | No |
 
-Users should cite the USGS DSWE algorithm, Landsat Collection 2, and Google Earth
-Engine when using this dataset.
+## 3. Scenes
+
+For each scene and refuge, the percent of **observed** pixels in each class is
+calculated. A scene is dropped if less than half of the refuge was observed.
+
+## 4. Months
+
+The values for a refuge, year and month are the means across the scenes left in
+that month.
+
+## What is not applied
+
+* The terrain shadow and land cover masks used in the USGS DSWE product.
+* Any correction for differences between Landsat sensors.
+* Any filling of months without a usable scene. They are absent from the data,
+  not zero.
+
+# The data
+
+```{r}
+data.frame(
+  Column = names(dswe_monthly),
+  Description = c(
+    area = "Refuge",
+    year = "Calendar year",
+    mean_total_water = "Mean % of observed pixels in classes 1, 2 and 3",
+    sd_total_water = "Standard deviation of total water across scenes; NA when there is one scene",
+    mean_class1 = "Mean % of observed pixels in class 1",
+    mean_class2 = "Mean % of observed pixels in class 2",
+    mean_class3 = "Mean % of observed pixels in class 3",
+    n = "Number of scenes used",
+    month = "Month, 1 to 12"
+  )[names(dswe_monthly)]
+) |>
+  knitr::kable(row.names = FALSE)
+```
+
+The data have `r format(nrow(dswe_monthly), big.mark = ",")` rows. Percent
+values run from 0 to 100.
+
+```{r}
+dswe_monthly |>
+  group_by(Refuge = area) |>
+  summarise(
+    Months = n(),
+    `First year` = as.character(min(year)),
+    `One scene only` = sum(n == 1),
+    `Mean % water` = mean(mean_total_water),
+    Lowest = min(mean_total_water),
+    Highest = max(mean_total_water),
+    .groups = "drop"
+  ) |>
+  knitr::kable(digits = 1)
+```
+
+## Coverage
+
+Early years have fewer months and fewer scenes. Check coverage before comparing
+years.
+
+```{r fig.height=3.5}
+dswe_monthly |>
+  count(area, year, name = "months") |>
+  ggplot(aes(year, area, fill = months)) +
+  geom_tile(colour = "white") +
+  scale_fill_viridis_c(limits = c(0, 12), breaks = c(0, 4, 8, 12)) +
+  labs(x = NULL, y = NULL, fill = "Months\nwith data") +
+  theme_minimal()
+```
+
+## Seasonal pattern
+
+The line is the median across years and the band holds the middle half of years.
+Not every year has every month, so months are not based on the same years.
+
+```{r fig.height=6}
+dswe_monthly |>
+  group_by(area, month) |>
+  summarise(mid = median(mean_total_water),
+            low = quantile(mean_total_water, 0.25),
+            high = quantile(mean_total_water, 0.75), .groups = "drop") |>
+  ggplot(aes(month, mid)) +
+  geom_ribbon(aes(ymin = low, ymax = high), fill = "steelblue", alpha = 0.3) +
+  geom_line(colour = "steelblue4") +
+  facet_wrap(~area, scales = "free_y") +
+  scale_x_continuous(breaks = seq(1, 12, 2), labels = month.abb[seq(1, 12, 2)]) +
+  labs(x = NULL, y = "% water") +
+  theme_minimal()
+```
+
+## Monthly values over time
+
+```{r fig.height=8}
+dswe_monthly |>
+  mutate(date = as.Date(sprintf("%d-%02d-01", year, month))) |>
+  ggplot(aes(date, mean_total_water)) +
+  geom_point(size = 0.5, alpha = 0.6, colour = "steelblue4") +
+  facet_wrap(~area, ncol = 1, scales = "free_y") +
+  labs(x = NULL, y = "% water") +
+  theme_minimal()
+```
+
+# Limitations
+
+* **Not validated.** These estimates have not been checked against aerial imagery
+  or field data.
+* **Treat winter water at Bear Valley with caution.** It peaks in December, is
+  close to zero in July, and is mostly class 3
+  (`r round(mean(dswe_monthly$mean_class3[dswe_monthly$area == "Bear Valley" & dswe_monthly$month == 12]), 1)`
+  of `r round(mean(dswe_monthly$mean_total_water[dswe_monthly$area == "Bear Valley" & dswe_monthly$month == 12]), 1)`
+  percentage points in an average December). The WET layers show no water there.
+  False detections, for example from terrain shadow, which we do not mask, are a
+  possible cause. This has not been checked.
+* **Few scenes in some months.** `r format(sum(dswe_monthly$n == 1), big.mark = ",")`
+  of the `r format(nrow(dswe_monthly), big.mark = ",")` rows rest on a single
+  scene.
+* **Percent of what was seen.** Cloud and snow pixels are left out of the
+  denominator, so a value describes the visible part of the refuge. In snowy
+  months this can differ a lot from the share of the whole refuge.
+* **Sensors change over time.** Thematic Mapper and ETM+ (Landsat 4, 5 and 7)
+  give way to Operational Land Imager (Landsat 8 and 9) from 2013.
+* **Landsat 7 gaps.** Scenes after May 2003 are missing strips of data.
+* **Class choice matters.** Class 3 is counted as water and class 4 is not. The
+  class columns let you make a different choice for classes 1 to 3; class 4 is
+  only in the scene files (`data-raw/dswe/*_timeseries.csv`).
+* **Surface water only.** The data say nothing about depth or volume, and water
+  under dense vegetation may be missed.
+
+How far apart the sensor groups are in months when both observed the same refuge
+(different days, so some of the difference is real change):
+
+```{r}
+by_month <- scenes |>
+  mutate(
+    ym = substr(date, 1, 7),
+    group = case_when(sensor %in% c("LANDSAT_8", "LANDSAT_9") ~ "oli",
+                      sensor == "LANDSAT_7" ~ "l7",
+                      TRUE ~ "tm")
+  ) |>
+  group_by(area, ym, group) |>
+  summarise(water = 100 * mean(water_percent), .groups = "drop") |>
+  tidyr::pivot_wider(names_from = group, values_from = water)
+
+gap <- function(a, b) mean(abs(a - b), na.rm = TRUE)
+
+by_month |>
+  group_by(Refuge = area) |>
+  summarise(`Landsat 7 and Landsat 4/5` = gap(l7, tm),
+            `Landsat 7 and Landsat 8/9` = gap(l7, oli), .groups = "drop") |>
+  knitr::kable(digits = 1,
+               caption = "Mean absolute difference, percentage points")
+```
+
+# Rebuilding the data
+
+You need a Google account with Google Earth Engine access and a Google Cloud
+project, the R packages `rgee`, `reticulate`, `sf`, `rivermile`, `tidyverse` and
+`lubridate`, and a Python environment with the Earth Engine `ee` module (point
+`RETICULATE_PYTHON` to it).
+
+1. In `data-raw/data-pull/dswe-data-pull.R`, replace the user and project in the
+   `ee_Initialize()` calls with your own.
+2. Run the script. It **overwrites** `data/dswe_monthly.rda` and the files in
+   `data-raw/dswe/`.
+
+The script reads the classifier from `data-raw/dswe/dswe_classify.R` and the
+time series function from `data-raw/dswe/dswe_functions.R`. In the December 2026
+run, each refuge took about 4 to 27 minutes.
+
+# References
+
+* Jones, J.W. (2019). Improved automated detection of subpixel-scale inundation:
+  revised Dynamic Surface Water Extent (DSWE) partial surface water tests.
+  *Remote Sensing*, 11, 374. <https://doi.org/10.3390/rs11040374>
+* USGS. [Landsat Collection 2 Level-3 DSWE Algorithm Description Document,
+  LSDS-2084](https://d9-wret.s3.us-west-2.amazonaws.com/assets/palladium/production/s3fs-public/media/files/LSDS-2084_LandsatC2_L3_DSWE_ADD-v1.pdf).
+* USGS. [Landsat Satellite
+  Missions](https://www.usgs.gov/landsat-missions/landsat-satellite-missions).
+* Gorelick, N., Hancher, M., Dixon, M., Ilyushchenko, S., Thau, D. and Moore, R.
+  (2017). Google Earth Engine: planetary-scale geospatial analysis for everyone.
+  *Remote Sensing of Environment*, 202, 18-27.
+  <https://doi.org/10.1016/j.rse.2017.06.031>
+
+Landsat Collection 2 imagery is courtesy of the U.S. Geological Survey.

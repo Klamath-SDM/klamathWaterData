@@ -1,0 +1,443 @@
+---
+title: "DSWE and Intermountain West (WET) surface water: methods and comparison"
+---
+
+```{r include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, warning = FALSE, message = FALSE,
+                      echo = FALSE, fig.width = 9, fig.height = 5.5)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+
+read_cmp <- function(f) read.csv(file.path("dswe_vs_wet_data", f))
+inventory   <- read_cmp("wet_inventory.csv")
+lat_check   <- read_cmp("decadal_value_vs_latitude.csv")
+wet_monthly <- read_cmp("wet_monthly.csv")
+wet_hydro   <- read_cmp("wet_hydroperiod_2015_2022.csv")
+dswe_hydro  <- read_cmp("dswe_hydroperiod_2015_2022.csv")
+match_check <- read_cmp("decadal_vs_hydroperiod_match.csv")
+
+load("../data/dswe_monthly.rda")
+```
+
+# Summary
+
+This package holds two sources of surface water information for the Klamath
+Basin refuges:
+
+* **DSWE**: our own processing of Landsat imagery in Google Earth Engine using
+  the USGS Dynamic Surface Water Extent tests.
+* **WET**: rasters from the Intermountain West Joint Venture (IWJV) Wetland
+  Evaluation Tool, stored in `data-raw/intermountain-west-data/`.
+
+This article describes how each is produced, as far as it is documented, and
+compares them inside the same polygons:
+`rivermile::klamath_refuges` buffered by 0.5 miles. The package objects
+`wet_surface_water` and `wet_hydroperiod` summarize bounding *boxes* instead, so
+their numbers differ from those here.
+
+Neither source has been checked here against aerial imagery or field data, so a
+difference between them does not show which one is right.
+
+# Our DSWE method
+
+## Classifying a pixel
+
+Landsat Collection 2 surface reflectance is rescaled
+(`value * 0.0000275 - 0.2`) and five tests are applied to each 30 m pixel
+(USGS, 2022; Jones, 2019):
+
+```
+MNDWI = (green - swir1) / (green + swir1)
+AWEsh = blue + 2.5*green - 1.5*(nir + swir1) - 0.25*swir2
+NDVI  = (nir - red) / (nir + red)
+
+Test 1: MNDWI > 0.124
+Test 2: green + red > nir + swir1
+Test 3: AWEsh > 0
+Test 4: MNDWI > -0.44 and swir1 < 0.09 and nir < 0.15 and NDVI < 0.7
+Test 5: MNDWI > -0.50 and blue < 0.1 and swir1 < 0.3 and swir2 < 0.1 and nir < 0.25
+```
+
+| Class | Meaning | Tests passed |
+|---|---|---|
+| 0 | Not water | None, or only one of tests 1 to 4 |
+| 1 | Water, high confidence | Four or five |
+| 2 | Water, moderate confidence | Three |
+| 3 | Partial surface water, conservative ("potential wetland") | Only tests 4 and 5 |
+| 4 | Partial surface water, aggressive (low confidence) | Other pairs, or only test 5 |
+
+Cloud, cloud shadow and snow pixels are treated as missing. The USGS terrain
+shadow and land cover masks are **not** applied.
+
+## Monthly time series (`dswe_monthly`)
+
+1. Landsat 4, 5, 7, 8 and 9 scenes with less than 20% cloud cover.
+2. Scenes where less than half the polygon is clear and snow-free are dropped.
+3. For each scene, the percent of *observed* pixels in each class. Total water is
+   classes 1 + 2 + 3.
+4. For each refuge, year and month, the mean across scenes.
+
+```{r}
+data.frame(
+  column = names(dswe_monthly),
+  meaning = c(
+    area = "Refuge", year = "Calendar year",
+    mean_total_water = "Mean % of observed pixels in classes 1 to 3",
+    sd_total_water = "Standard deviation across scenes (NA if one scene)",
+    mean_class1 = "Mean % class 1", mean_class2 = "Mean % class 2",
+    mean_class3 = "Mean % class 3", n = "Number of scenes",
+    month = "Month (1 to 12)"
+  )[names(dswe_monthly)]
+) |> knitr::kable(row.names = FALSE)
+```
+
+The object has `r nrow(dswe_monthly)` rows covering
+`r min(dswe_monthly$year)` to `r max(dswe_monthly$year)`.
+`r sum(dswe_monthly$n == 1)` rows rest on a single scene.
+
+Coverage and sensors are uneven over time. There are fewer scenes in the early
+years, Thematic Mapper and ETM+ data (Landsat 4, 5 and 7) give way to
+Operational Land Imager data (Landsat 8 and 9) from 2013, and Landsat 7 scenes
+after May 2003 have gaps. Where two sensor groups observed the same refuge in the
+same month, their averages typically differ by about 2 percentage points, and by
+more at some refuges. Check this before reading small long-term changes as real.
+
+## Hydroperiod
+
+1. For each calendar month, average reflectance over a multi-year window using
+   Landsat 4, 5, 7, 8 and 9.
+2. Run DSWE on the 12 composites. A pixel is "flooded" if it is class 1 or 2.
+3. Count flooded months. Pixels with fewer than 11 observed months are excluded.
+4. Temporary = 1 to 2 months, seasonal = 3 to 8, semi-permanent = 9 to 12.
+
+The default window is 5 years. This workflow is not yet part of a package data
+object. For the comparison below it was run once with an 8-year window
+(2015 to 2022) to match the WET era.
+
+# The WET layers
+
+## What the documentation says
+
+* The **User Guide** (IWJV, Fall 2025) describes monthly surface water layers,
+  averaged over four 10-year periods plus near real-time years from 2022, and
+  hydroperiod layers classed as temporary (flooded <2 months), seasonal (>2 and
+  <9) and semi-permanent (>9). It lists Donnelly et al. (2022) as associated
+  research. It does not state how water is detected.
+* The **Data Guide** in this repository (`WET-DataGuide.docx`, January 2026)
+  says surface water values are "the proportion (0-1) of water contained within
+  a pixel (30x30 m)" and hydroperiod values are months of inundation. For
+  methods it points to the supplementary material of Donnelly et al. on
+  flood-irrigated hay production. It describes averaged conditions for 2014 to
+  2020, which does not match the eras in our files.
+* The **preprint** of the paper the Data Guide cites (Donnelly et al., 2023, not
+  peer reviewed) says surface water came from Landsat 8 and 9 "following methods
+  outlined by Donnelly et al. (2021)", as monthly means for 2013 to 2022, and
+  that large deep water bodies such as reservoirs were omitted from its
+  analysis. The journal version was not accessed.
+
+## Published method (Donnelly et al., 2022)
+
+The fullest description found is Methods Section 1 of the supplement to
+Donnelly et al. (2022), the paper the User Guide lists.
+
+* **Images:** Landsat 5 and 8, binned by month and averaged into 12 composites
+  for each five-year window. Monthly values run from 1988 to 2020 as five-year
+  running means, starting with data from 1984. 2012 was not measured because of
+  poor imagery.
+* **Masks:** cloud, cloud shadow, snow and ice, using the Landsat CFMask band.
+* **Detection:** constrained spectral mixture analysis, which estimates the
+  proportion of water in each 30 m pixel. It uses the visible, near-infrared and
+  shortwave infrared bands (not the Landsat 8 coastal aerosol band).
+* **Training data:** spectral end members taken from each image for water,
+  wetland vegetation, upland and alkali soil. Water samples came from large deep
+  lakes (99th percentile NDWI), wetland vegetation from an NDVI mask, and upland
+  and alkali soil from four fixed plots.
+* **Counting water:** pixels under 15% water are omitted. Any remaining water
+  pixel is considered **fully inundated**.
+* **Hydroperiod:** temporary (up to 2 months), seasonal (more than 2, up to 8)
+  and semi-permanent (more than 8).
+* **Accuracy:** 93 to 98% for surface water area, estimated by comparison with
+  previous work rather than an independent validation.
+* **Study area:** SONEC (Northern Great Basin and portions of the Eastern
+  Cascades) and California's Central Valley. We did not check its map for the
+  Klamath refuges.
+
+The supplement credits the method to Donnelly et al. (2021). That paper does not
+describe water detection; it points on to Donnelly et al. (2019), which we have
+not read.
+
+**This is not confirmed to be how our files were made.** The files cover
+different periods (1984 to 1994, 1995 to 2004, 2005 to 2014, 2015 to 2022 and
+single years 2022 to 2026). The 2024 to 2026 files hold water fractions far below
+15%, and some annual values exceed 1. The supplement to the paper the Data Guide
+cites was not accessed. Ask IWJV before describing the WET rasters as any
+particular method.
+
+## Methods side by side
+
+| | DSWE (ours) | WET |
+|---|---|---|
+| Water detection | Five spectral tests, classes 0 to 4 | Not stated for these files. Donnelly 2022 uses constrained spectral mixture analysis |
+| Pixel value | Class | Water proportion (surface water); months flooded (hydroperiod) |
+| Resolution | 30 m | 30 m |
+| Time step | Monthly, 1984 to 2025 (some months missing) | Monthly for 2022 to 2026; monthly averages for 1984 to 1994, 1995 to 2004, 2005 to 2014 and 2015 to 2022 |
+| Hydroperiod bins (months) | 1 to 2, 3 to 8, 9 to 12 | Guides: <2, >2 and <9, >9. Donnelly 2022: up to 2, above 2 to 8, above 8 |
+| Land covered | Everything inside the polygon | "Wetland, riparian, and agricultural systems" (User Guide) |
+
+# What is in the WET files
+
+```{r}
+inventory |>
+  transmute(Product = product, Era = era, Files = files,
+            Min = signif(min, 4), Max = signif(max, 4),
+            `% zeros` = round(zero_pct, 1),
+            `% above 1` = ifelse(product == "Hydroperiod", NA,
+                                 round(above_one_pct, 2))) |>
+  knitr::kable()
+```
+
+## The multi-year surface water rasters do not contain water proportions
+
+In the 1984 to 2022 surface water rasters every value lies between about 0.161
+and 0.167, and in each of those 48 files the value follows latitude almost
+exactly (R-squared of at least 0.9999). One file as an example:
+
+```{r fig.height=3.5}
+r2 <- summary(lm(value ~ latitude, lat_check))$r.squared
+ggplot(lat_check, aes(latitude, value)) +
+  geom_point(size = 0.4) +
+  labs(x = "Latitude", y = "Pixel value",
+       title = "SurfaceWater2015-2022APR: pixel value against latitude",
+       subtitle = sprintf("Random sample of %d pixels, R-squared = %.6f",
+                          nrow(lat_check), r2)) +
+  theme_minimal()
+```
+
+The values say where a pixel is, not how much water it holds. Only the presence
+or absence of a value may be informative: across the 24 month files of 2005 to
+2014 and 2015 to 2022, `r sum(match_check$mismatched_pixels)` pixels have a value
+in the surface water file but not the hydroperiod file, or the reverse.
+
+As a result, **`mean_val` in `wet_surface_water` for the decadal eras should not
+be used**. This looks like an export problem to raise with IWJV.
+
+## Zeros and blanks differ between the annual files
+
+The 2022 and 2023 files store many zeros; the 2024 to 2026 files store none and
+leave those pixels blank. `wet_surface_water` averages only the pixels that have
+a value, so `mean_val` changes with this convention and is **not comparable
+between years**.
+
+Some annual values are above 1, although the Data Guide gives a range of 0 to 1.
+
+For the comparison below, blanks are counted as no water, values are capped at
+1, and WET percent water is the area-weighted water area divided by polygon area.
+We have not confirmed with IWJV that blank means dry. Where it means "not
+observed" (likely to matter in winter), WET percent water here is too low.
+
+# Monthly surface water, 2022 to 2025
+
+```{r}
+cmp <- dswe_monthly |>
+  inner_join(wet_monthly, by = c("area", "year", "month")) |>
+  mutate(dswe_12 = mean_class1 + mean_class2)
+```
+
+The two measures are not defined the same way. DSWE is the percent of observed
+pixels called water or partial water. WET is the percent of the polygon covered
+by water, adding up the water fraction within each pixel. This differs from the
+published method, which drops pixels under 15% water and counts the rest as fully
+inundated; we have not applied that rule.
+
+```{r fig.height=6}
+cmp |>
+  group_by(area, month) |>
+  summarise(`DSWE classes 1-3` = mean(mean_total_water),
+            `DSWE classes 1-2` = mean(dswe_12),
+            WET = mean(wet_pct), .groups = "drop") |>
+  pivot_longer(-c(area, month)) |>
+  ggplot(aes(month, value, colour = name)) +
+  geom_line() +
+  geom_point(size = 1) +
+  facet_wrap(~area, scales = "free_y") +
+  scale_x_continuous(breaks = seq(1, 12, 2), labels = month.abb[seq(1, 12, 2)]) +
+  labs(x = NULL, y = "% water", colour = NULL,
+       title = "Average by month, 2022 to 2025 (matched year-months only)") +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+```{r fig.height=6}
+ggplot(cmp, aes(wet_pct, mean_total_water)) +
+  geom_abline(linetype = 2, colour = "grey50") +
+  geom_point(size = 1, alpha = 0.7) +
+  facet_wrap(~area) +
+  labs(x = "WET % water", y = "DSWE % water (classes 1-3)",
+       title = "Each point is one refuge month; dashed line is 1:1") +
+  theme_minimal()
+```
+
+```{r}
+stats_tbl <- cmp |>
+  group_by(area) |>
+  summarise(
+    `Months` = n(),
+    `DSWE 1-3` = mean(mean_total_water),
+    `DSWE 1-2` = mean(dswe_12),
+    `WET` = mean(wet_pct),
+    `DSWE 1-3 minus WET` = mean(mean_total_water - wet_pct),
+    `Mean absolute difference` = mean(abs(mean_total_water - wet_pct)),
+    `Correlation` = if (sd(wet_pct) > 0 && sd(mean_total_water) > 0)
+      cor(mean_total_water, wet_pct) else NA_real_,
+    .groups = "drop"
+  ) |>
+  rename(Refuge = area)
+knitr::kable(stats_tbl, digits = 2)
+```
+
+## What the comparison shows
+
+* **Timing agrees well.** Within a refuge, the correlation between DSWE classes 1
+  to 3 and WET runs from `r round(min(stats_tbl$Correlation, na.rm = TRUE), 2)`
+  to `r round(max(stats_tbl$Correlation, na.rm = TRUE), 2)`.
+* **Levels differ.** Across all matched refuge months, DSWE classes 1 to 3 is
+  `r round(mean(cmp$mean_total_water - cmp$wet_pct), 1)` percentage points higher
+  on average. The largest gap is at Clear Lake
+  (`r round(stats_tbl[["DSWE 1-3 minus WET"]][stats_tbl$Refuge == "Clear Lake"], 1)` points).
+* **The gap is widest from December to February.** WET blanks may mean "not
+  observed" in winter, or the two may treat snow and ice differently. Neither was
+  tested.
+* **No single choice of DSWE classes matches WET best.** Tule Lake is closer with
+  classes 1 to 2. Upper Klamath and Klamath Marsh are much closer with classes 1
+  to 3.
+* **Bear Valley** has no water in WET; DSWE reports a small amount.
+* **Values above 1 matter in 2025.** Capping changes
+  `r sum(wet_monthly$wet_pct_uncapped - wet_monthly$wet_pct > 1)` refuge months
+  by more than 1 percentage point, all in 2025, by up to
+  `r round(max(wet_monthly$wet_pct_uncapped - wet_monthly$wet_pct), 1)` points.
+
+# Hydroperiod, 2015 to 2022
+
+Both cover 2015 to 2022. WET areas come from the months of inundation stored in
+the hydroperiod rasters. The few pixels with half values are binned
+as up to 2, up to 8, and above 8 months. DSWE areas come from 8-year monthly
+composites (Landsat 7, 8 and 9 for these years), shown twice: flooded = classes 1
+and 2 (our default), and classes 1 to 3.
+
+```{r}
+hydro <- bind_rows(
+  wet_hydro |> transmute(area, hydroperiod, area_ha, source = "WET"),
+  dswe_hydro |>
+    transmute(area, hydroperiod, area_ha,
+              source = paste("DSWE classes", flooded))
+) |>
+  filter(hydroperiod != "dry") |>
+  mutate(hydroperiod = factor(hydroperiod,
+                              c("temporary", "seasonal", "semi_permanent")))
+```
+
+```{r fig.height=6}
+ggplot(hydro, aes(source, area_ha, fill = hydroperiod)) +
+  geom_col() +
+  facet_wrap(~area, scales = "free_y") +
+  labs(x = NULL, y = "Hectares", fill = NULL,
+       title = "Area by hydroperiod class") +
+  theme_minimal() +
+  theme(legend.position = "bottom",
+        axis.text.x = element_text(angle = 30, hjust = 1))
+```
+
+```{r}
+hydro |>
+  group_by(area, source) |>
+  summarise(total = sum(area_ha),
+            temporary = sum(area_ha[hydroperiod == "temporary"]),
+            seasonal = sum(area_ha[hydroperiod == "seasonal"]),
+            semi_permanent = sum(area_ha[hydroperiod == "semi_permanent"]),
+            .groups = "drop") |>
+  knitr::kable(digits = 0, col.names = c("Refuge", "Source", "Flooded ha",
+                                          "Temporary", "Seasonal",
+                                          "Semi-permanent"))
+```
+
+DSWE had enough observed months over the whole of every polygon.
+
+```{r}
+tot <- tapply(hydro$area_ha, hydro$source, sum)
+ha <- function(a, src) sum(hydro$area_ha[hydro$area == a & hydro$source == src])
+fmt <- function(x) format(round(x), big.mark = ",", trim = TRUE)
+pct <- function(x) paste0(round(100 * x), "%")
+```
+
+## What the comparison shows
+
+* **DSWE finds less flooded area.** Summed over the refuges, WET has
+  `r fmt(tot["WET"])` ha flooded. DSWE has `r fmt(tot["DSWE classes 1-2"])` ha
+  with classes 1 to 2 (`r pct(tot["DSWE classes 1-2"] / tot["WET"])` of WET) and
+  `r fmt(tot["DSWE classes 1-3"])` ha with classes 1 to 3
+  (`r pct(tot["DSWE classes 1-3"] / tot["WET"])`).
+* **Clear Lake and Tule Lake agree best.** With classes 1 to 2, DSWE reaches
+  `r pct(ha("Clear Lake", "DSWE classes 1-2") / ha("Clear Lake", "WET"))` of the
+  WET area at Clear Lake and
+  `r pct(ha("Tule Lake", "DSWE classes 1-2") / ha("Tule Lake", "WET"))` at Tule
+  Lake, but only
+  `r pct(ha("Klamath Marsh", "DSWE classes 1-2") / ha("Klamath Marsh", "WET"))`
+  at Klamath Marsh and
+  `r pct(ha("Lower Klamath Sheepy", "DSWE classes 1-2") / ha("Lower Klamath Sheepy", "WET"))`
+  at Lower Klamath.
+* **Class 3 decides the marsh result.** At Klamath Marsh, flooded area goes from
+  `r fmt(ha("Klamath Marsh", "DSWE classes 1-2"))` ha to
+  `r fmt(ha("Klamath Marsh", "DSWE classes 1-3"))` ha when class 3 is counted.
+* **Possible reasons, none tested:** if WET models the water fraction within a
+  pixel as the published method does, it may count mixed water and vegetation pixels that DSWE rejects.
+  Our method also averages reflectance over eight years *before* classifying,
+  which can hide pixels that are wet in only some years.
+
+# What this means
+
+* **Do not splice the two sources into one series.** Monthly patterns agree, but
+  levels differ by refuge.
+* **Hydroperiod results are not interchangeable.** The choice of flooded classes
+  must be made and stated before using DSWE hydroperiod.
+* **Do not use decadal `mean_val` from `wet_surface_water`,** or compare its
+  annual values between years. `wet_hydroperiod` `mean_val` is the average months
+  flooded among pixels that were flooded, not across the refuge.
+* **Questions for IWJV:** Were these rasters made with the method in Donnelly et
+  al. (2022)? If not, what method and water threshold produced them?
+  Can the decadal surface water layers be exported again? Do blank pixels mean dry
+  or not observed? Why are some proportions above 1?
+* **Still needed:** a check of both sources against aerial imagery or field data.
+
+# Reproducing the comparison
+
+`data-raw/dswe/dswe_wet_comparison.R` writes the tables read by this article to
+`vignettes/dswe_vs_wet_data/`. The hydroperiod section needs Google Earth Engine:
+set `RUN_EARTH_ENGINE=1` and `EE_PROJECT` before running it.
+
+# References
+
+* Donnelly, J.P., Naugle, D.E., Collins, D.P., Dugger, B.D., Allred, B.W., Tack,
+  J.D. and Dreitz, V.J. (2019). Synchronizing conservation to seasonal wetland
+  hydrology and waterbird migration in semi-arid landscapes. *Ecosphere*, 10.
+  Cited as the earlier method source; not read.
+* Donnelly, J.P., King, S.L., Knetter, J., Gammonley, J.H., Dreitz, V.J.,
+  Grisham, B.A., Nowak, M.C. and Collins, D.P. (2021). Migration efficiency
+  sustains connectivity across agroecological networks supporting sandhill crane
+  migration. *Ecosphere*, 12(6), e03543. <https://doi.org/10.1002/ecs2.3543>
+* Donnelly, J.P., Moore, J.N., Casazza, M.L. and Coons, S.P. (2022). Functional
+  wetland loss drives emerging risks to waterbird migration networks.
+  *Frontiers in Ecology and Evolution*, 10, 844278.
+  <https://doi.org/10.3389/fevo.2022.844278>
+* Donnelly, J.P., Jensco, K., Kimball, J.S., Ketchum, D., Collins, D.P. and
+  Naugle, D.E. (2023). Beneficial "inefficiencies" of western ranching:
+  Flood-irrigated hay production sustains wetland systems by mimicking historic
+  hydrologic processes. *bioRxiv* preprint.
+  <https://doi.org/10.1101/2023.12.10.571036>
+* Intermountain West Joint Venture (2025). *Wetland Evaluation Tool User Guide*.
+  <https://iwjv.org/wp-content/uploads/2025/10/User-Guide.pdf>
+* Jones, J.W. (2019). Improved automated detection of subpixel-scale inundation:
+  revised Dynamic Surface Water Extent (DSWE) partial surface water tests.
+  *Remote Sensing*, 11, 374. <https://doi.org/10.3390/rs11040374>
+* USGS. [Landsat Collection 2 Level-3 DSWE Algorithm Description
+  Document, LSDS-2084](https://d9-wret.s3.us-west-2.amazonaws.com/assets/palladium/production/s3fs-public/media/files/LSDS-2084_LandsatC2_L3_DSWE_ADD-v1.pdf).

@@ -260,20 +260,26 @@
 #' Raw data was pulled from the [USGS LandSat Collection](https://www.usgs.gov/landsat-missions/landsat-collection-2-level-3-dynamic-surface-water-extent-science-product)
 #' and processed using a [DSWE algorithm developed by USGS in 2019](https://www.usgs.gov/publications/improved-automated-detection-subpixel-scale-inundation-revised-dynamic-surface-water).
 #' LandSat data were accessed through [Google Earth Engine](https://developers.google.com/earth-engine/datasets/catalog/landsat/) using the R package [rgee](https://r-spatial.github.io/rgee/).
-#' For full documentation on the process, including bounding boxes used for each wildlife refuge,
-#' limitations, and assumptions, please see vignettes/dswe_klamath_basin.Rmd.
-#' Currently the data span `2013-2025`. Though data goes back as far as `1984-2025`, only the data from 2013 to 2025 meets the criteria outlined in the DSWE calculations.
-#' @format A tibble with 139 rows and 9 columns
+#' Water is detected with the USGS DSWE tests on Landsat 4, 5, 7, 8 and 9 surface reflectance,
+#' inside the \code{rivermile::klamath_refuges} outlines buffered by 0.5 miles. Scenes with 20%
+#' or more cloud cover are not used, and neither are scenes where less than half of the polygon
+#' is clear and snow-free. See vignettes/dswe_vs_wet.Rmd for the method.
+#'
+#' The data span 1984 to 2025. Coverage is uneven: not every refuge has every month, and there
+#' are fewer scenes in the early years. The sensors change over time (Thematic Mapper and ETM+
+#' before 2013, Operational Land Imager afterwards), and Landsat 7 scenes after May 2003 have
+#' data gaps from the scan line corrector failure. Keep both in mind when reading long-term trends.
+#' @format A tibble with 2120 rows and 9 columns
 #' \itemize{
-#'   \item \code{area}: wildlife refuge area associated with the statistics. Currently one of `Tule Lake`, `Clear Lake`, `Bear Valley`, `Lower Klamath Sheepy`, `Upper Klamath Lake`, and `Klamath Marsh`
+#'   \item \code{area}: wildlife refuge area associated with the statistics. One of `Tule Lake`, `Clear Lake`, `Bear Valley`, `Lower Klamath Sheepy`, `Upper Klamath Refuge`, and `Klamath Marsh`
 #'   \item \code{year}: calendar year
 #'   \item \code{month}: month for which statistics were calculated, integer
-#'   \item \code{mean_total_water}: mean total water coverage for a given month (shown as percentage of total pixels). Calculated as the sum of mean_class1, mean_class2, and mean_class3.
-#'   \item \code{sd_total_water}: standard deviation of total water coverage for a given month
-#'   \item \code{mean_class1}: mean Class 1 (High Confidence Water) coverage for a given month (shown as percentage of total pixels)
-#'   \item \code{mean_class2}: mean Class 2 (Moderate Confidence Water) coverage for a given month (shown as percentage of total pixels)
-#'   \item \code{mean_class3}: mean Class 3 (Partial Surface Water / Potential Wetland) coverage for a given month (shown as percentage of total pixels)
-#'   \item \code{n}: number of LandSat images available for a given month and year with no cloud coverage
+#'   \item \code{mean_total_water}: mean total water coverage for a given month (percentage of observed pixels). Calculated as the sum of mean_class1, mean_class2, and mean_class3.
+#'   \item \code{sd_total_water}: standard deviation of total water coverage across scenes in a given month; \code{NA} when there is one scene
+#'   \item \code{mean_class1}: mean Class 1 (High Confidence Water) coverage for a given month (percentage of observed pixels)
+#'   \item \code{mean_class2}: mean Class 2 (Moderate Confidence Water) coverage for a given month (percentage of observed pixels)
+#'   \item \code{mean_class3}: mean Class 3 (Partial Surface Water / Potential Wetland) coverage for a given month (percentage of observed pixels)
+#'   \item \code{n}: number of Landsat scenes used for a given month and year
 #'   }
 "dswe_monthly"
 

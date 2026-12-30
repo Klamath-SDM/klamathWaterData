@@ -72,17 +72,17 @@ lower_klamath_sheepy_area <- refuge_area("lower klamath")
 klamath_marsh_area <- refuge_area("klamath marsh")
 
 
-# Even though the date range is pulled for 2000-2026,
-# due to filters in the function, the final date range is
-# much smaller
+# Reads Landsat 4, 5, 7, 8 and 9 (see `sensors` in extract_dswe_timeseries).
+# Scenes are dropped by the cloud and clear-area filters, so not every month
+# in this range has data.
 start_date <- '1984-01-01'
 end_date <- '2026-01-01'
 
 
 upper_klamath_refuge <- extract_dswe_timeseries(
   area = upper_klamath_refuge_area,
-  start_date = start_date, #'2016-10-01',
-  end_date = end_date, #'2020-08-31',
+  start_date = start_date,
+  end_date = end_date,
   cloud_cover_threshold = 20,
   output_prefix = "data-raw/dswe/upper_klamath_refuge",
   create_plots = TRUE,
@@ -91,8 +91,8 @@ upper_klamath_refuge <- extract_dswe_timeseries(
 
 clear_lake <- extract_dswe_timeseries(
   area = clear_lake_area,
-  start_date = start_date, #'2016-10-01',
-  end_date = end_date, #'2023-08-31',
+  start_date = start_date,
+  end_date = end_date,
   cloud_cover_threshold = 20,
   output_prefix = "data-raw/dswe/clear_lake",
   create_plots = TRUE,
@@ -101,8 +101,8 @@ clear_lake <- extract_dswe_timeseries(
 
 tule_lake <- extract_dswe_timeseries(
   area = tule_lake_area,
-  start_date = start_date, #'1995-10-01',
-  end_date = end_date, #'1996-08-31',
+  start_date = start_date,
+  end_date = end_date,
   cloud_cover_threshold = 20,
   output_prefix = "data-raw/dswe/tule_lake",
   create_plots = TRUE,
@@ -111,8 +111,8 @@ tule_lake <- extract_dswe_timeseries(
 
 bear_valley <- extract_dswe_timeseries(
   area = bear_valley_area,
-  start_date = start_date, #'2016-10-01',
-  end_date = end_date, #'2020-08-31',
+  start_date = start_date,
+  end_date = end_date,
   cloud_cover_threshold = 20,
   output_prefix = "data-raw/dswe/bear_valley",
   create_plots = TRUE,
@@ -121,8 +121,8 @@ bear_valley <- extract_dswe_timeseries(
 
 lower_klamath_sheepy <- extract_dswe_timeseries(
   area = lower_klamath_sheepy_area,
-  start_date = start_date, #'2016-10-01',
-  end_date = end_date, #'2020-08-31',
+  start_date = start_date,
+  end_date = end_date,
   cloud_cover_threshold = 20,
   output_prefix = "data-raw/dswe/lower_klamath_sheepy",
   create_plots = TRUE,
@@ -131,8 +131,8 @@ lower_klamath_sheepy <- extract_dswe_timeseries(
 
 klamath_marsh <- extract_dswe_timeseries(
   area = klamath_marsh_area,
-  start_date = start_date, #'2016-10-01',
-  end_date = end_date, #'2020-08-31',
+  start_date = start_date,
+  end_date = end_date,
   cloud_cover_threshold = 20,
   output_prefix = "data-raw/dswe/klamath_marsh",
   create_plots = TRUE,
@@ -179,7 +179,7 @@ month_levels <- c("Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","N
 
 dswe_monthly_raw |>
   mutate(
-    month = factor(month, levels = month_levels),
+    month = factor(month_name, levels = month_levels),
     ymin = mean_total_water - sd_total_water,
     ymax = mean_total_water + sd_total_water
   ) |>

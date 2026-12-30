@@ -1,0 +1,25 @@
+"area","hydroperiod","area_ha","polygon_ha"
+"Bear Valley","dry",3357.07034521384,3357.07034521384
+"Bear Valley","temporary",0,3357.07034521384
+"Bear Valley","seasonal",0,3357.07034521384
+"Bear Valley","semi_permanent",0,3357.07034521384
+"Clear Lake","dry",10143.3661245756,17087.5192985967
+"Clear Lake","temporary",461.639141537643,17087.5192985967
+"Clear Lake","seasonal",1239.70781743619,17087.5192985967
+"Clear Lake","semi_permanent",5242.80621504723,17087.5192985967
+"Klamath Marsh","dry",21502.0637497045,30698.958036409
+"Klamath Marsh","temporary",3757.37814912567,30698.958036409
+"Klamath Marsh","seasonal",5133.00702010463,30698.958036409
+"Klamath Marsh","semi_permanent",306.509117474262,30698.958036409
+"Lower Klamath Sheepy","dry",24025.6192749211,30987.0450452091
+"Lower Klamath Sheepy","temporary",4000.8712655191,30987.0450452091
+"Lower Klamath Sheepy","seasonal",2445.2568023714,30987.0450452091
+"Lower Klamath Sheepy","semi_permanent",515.297702397484,30987.0450452091
+"Tule Lake","dry",17609.9898702332,22912.0799775464
+"Tule Lake","temporary",772.060391257828,22912.0799775464
+"Tule Lake","seasonal",360.783515495133,22912.0799775464
+"Tule Lake","semi_permanent",4169.24620056026,22912.0799775464
+"Upper Klamath Refuge","dry",5464.13339509064,19652.0870789311
+"Upper Klamath Refuge","temporary",2132.40664799325,19652.0870789311
+"Upper Klamath Refuge","seasonal",8377.49779354359,19652.0870789311
+"Upper Klamath Refuge","semi_permanent",3678.04924230366,19652.0870789311

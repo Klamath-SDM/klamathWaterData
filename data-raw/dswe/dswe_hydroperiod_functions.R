@@ -1,9 +1,15 @@
 # DSWE wetland hydroperiod workflow (rgee)
 #
-# 1. Monthly Landsat reflectance composites over a trailing multi-year window
-# 2. DSWE on each of the 12 composites
-# 3. Count flooded months per pixel -> hydroperiod class
-# 4. Area of each class within a polygon (e.g. a refuge)
+# 1. Mean Landsat reflectance for each month of each year in a trailing window
+# 2. DSWE on each of those month-year composites
+# 3. A calendar month is "flooded" if the pixel was flooded in at least half of
+#    the years that observed it
+# 4. Count flooded months per pixel -> hydroperiod class
+# 5. Area of each class within a polygon (e.g. a refuge)
+#
+# Classify first, then combine years. Averaging reflectance across years before
+# classifying undercounts water when wet and dry years are mixed (Tule Lake
+# 2021-2025 gave 1,313 flooded ha that way; its single years averaged ~3,900).
 #
 # DSWE itself (step 2) lives in dswe_classify.R, shared with dswe_functions.R.
 #
@@ -13,23 +19,16 @@
 #  - DSWE tests and class recode: USGS Landsat C2 DSWE Algorithm Description
 #    Document (LSDS-2084 v1.0), which cites Jones (2019).
 #    NOT applied here: the USGS terrain-shadow and land-cover masks.
-#  - 5-year monthly means and hydroperiod bins follow Donnelly et al. (2022).
+#  - The 5-year window and hydroperiod bins follow Donnelly et al. (2022).
 #    Donnelly measured water with constrained spectral mixture analysis, NOT
 #    DSWE, so results are not directly comparable to theirs.
-#  - USGS designed DSWE for single scenes. Running it on multi-year mean
-#    reflectance is an adaptation that has not been validated.
+#  - USGS designed DSWE for single scenes. Running it on monthly mean
+#    reflectance, and the at-least-half-of-years rule, are our adaptations and
+#    have not been validated.
 
 source(here::here("data-raw", "dswe", "dswe_classify.R"))
 
 # ------------------------------------------------------------------ constants
-
-LANDSAT_SENSORS <- list(
-  LT04 = list(id = "LANDSAT/LT04/C02/T1_L2", bands = c("SR_B1", "SR_B2", "SR_B3", "SR_B4", "SR_B5", "SR_B7")),
-  LT05 = list(id = "LANDSAT/LT05/C02/T1_L2", bands = c("SR_B1", "SR_B2", "SR_B3", "SR_B4", "SR_B5", "SR_B7")),
-  LE07 = list(id = "LANDSAT/LE07/C02/T1_L2", bands = c("SR_B1", "SR_B2", "SR_B3", "SR_B4", "SR_B5", "SR_B7")),
-  LC08 = list(id = "LANDSAT/LC08/C02/T1_L2", bands = c("SR_B2", "SR_B3", "SR_B4", "SR_B5", "SR_B6", "SR_B7")),
-  LC09 = list(id = "LANDSAT/LC09/C02/T1_L2", bands = c("SR_B2", "SR_B3", "SR_B4", "SR_B5", "SR_B6", "SR_B7"))
-)
 
 HYDROPERIOD_LABELS <- c(`0` = "dry", `1` = "temporary",
                         `2` = "seasonal", `3` = "semi_permanent")
@@ -63,6 +62,12 @@ composite_month <- function(geom, end_year, month, window = 5,
   })
 
   merged <- Reduce(function(a, b) a$merge(b), collections)
+  # a month with no scenes would otherwise give an image with no bands; this
+  # fully masked image does not change the mean or median
+  empty <- ee$Image$constant(as.list(rep(0, length(COMMON_BANDS))))$
+    rename(as.list(COMMON_BANDS))$
+    updateMask(0)
+  merged <- merged$merge(ee$ImageCollection$fromImages(list(empty)))
   if (stat == "mean") merged$mean() else merged$median()
 }
 
@@ -70,6 +75,8 @@ composite_month <- function(geom, end_year, month, window = 5,
 
 # Returns bands n_flood (0-12), n_valid (0-12) and hydro_class (0-3).
 # temporary = 1-2 flooded months, seasonal = 3-8, semi-permanent = 9-12.
+# A month is flooded if the pixel was flooded in at least `min_year_frac` of the
+# years in the window that observed it (3 of 5; 2 of 4).
 # Pixels with fewer than `min_valid_months` observed months are masked. The
 # default of 11 tolerates one empty month (e.g. Nov 1984-1988 has no clear
 # pixel over Lower Klamath), which can undercount n_flood by at most 1.
@@ -77,16 +84,24 @@ classify_hydroperiod <- function(geom, end_year, window = 5,
                                  flooded_classes = c(1L, 2L),
                                  method = "usgs",
                                  min_valid_months = 11,
+                                 min_year_frac = 0.5,
                                  ...) {
+  years <- seq(end_year - window + 1, end_year)
   monthly <- lapply(1:12, function(m) {
-    dswe <- calculate_dswe(
-      composite_month(geom, end_year, m, window = window, ...),
-      method = method
-    )
-    # masked pixels stay masked through remap()
-    dswe$remap(as.list(as.integer(flooded_classes)),
-               as.list(rep(1L, length(flooded_classes))),
-               0L)$
+    yearly <- lapply(years, function(y) {
+      dswe <- calculate_dswe(
+        composite_month(geom, y, m, window = 1, ...),
+        method = method
+      )
+      # masked pixels stay masked through remap()
+      dswe$remap(as.list(as.integer(flooded_classes)),
+                 as.list(rep(1L, length(flooded_classes))),
+                 0L)$
+        rename("flooded")
+    })
+    # share of observed years that were flooded; masked if no year observed it
+    ee$ImageCollection$fromImages(yearly)$mean()$
+      gte(min_year_frac)$
       rename("flooded")
   })
   stack <- ee$ImageCollection$fromImages(monthly)

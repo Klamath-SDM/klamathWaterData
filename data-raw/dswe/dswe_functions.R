@@ -111,7 +111,9 @@ extract_dswe_timeseries <- function(
     # treat snow/ice pixels (QA_PIXEL bit 5) as not observed
     mask_snow = TRUE,
     # drop scenes where less than this share of the box is clear and snow-free
-    min_valid_frac = 0.5
+    min_valid_frac = 0.5,
+    # Landsat sensors to read (names of LANDSAT_SENSORS in dswe_classify.R)
+    sensors = names(LANDSAT_SENSORS)
 ) {
   method <- match.arg(method)
   # packages used later
@@ -174,35 +176,38 @@ extract_dswe_timeseries <- function(
   # ---------------------------------------------------------------------------
   # DSWE Algorithm
   # ---------------------------------------------------------------------------
-  dswe_scene <- function(image) {
-    # Landsat 8/9: B2..B7 -> blue..swir2, C2 L2 scaling
-    optical <- image$select(as.list(paste0("SR_B", 2:7)), as.list(COMMON_BANDS))$
-      multiply(0.0000275)$add(-0.2)
+  # returns the per-scene classifier for one sensor's band names
+  dswe_scene <- function(bands) {
+    force(bands)
+    function(image) {
+      # rename to blue..swir2 and apply Collection 2 Level-2 scaling
+      optical <- image$select(as.list(bands), as.list(COMMON_BANDS))$
+        multiply(0.0000275)$add(-0.2)
 
-    # QA_PIXEL bits 0-4: fill, dilated cloud, cirrus, cloud, shadow; 5: snow
-    clear <- image$select("QA_PIXEL")$bitwiseAnd(if (mask_snow) 63L else 31L)$eq(0L)
+      # QA_PIXEL bits 0-4: fill, dilated cloud, cirrus, cloud, shadow; 5: snow
+      clear <- image$select("QA_PIXEL")$bitwiseAnd(if (mask_snow) 63L else 31L)$eq(0L)
 
-    calculate_dswe(optical, method)$
-      updateMask(clear)$
-      copyProperties(image, image$propertyNames())
+      calculate_dswe(optical, method)$
+        updateMask(clear)$
+        copyProperties(image, image$propertyNames())
+    }
   }
 
   # ---------------------------------------------------------------------------
   # Load & Filter Landsat
   # ---------------------------------------------------------------------------
-  cat("Loading Landsat imagery...\n")
+  cat("Loading Landsat imagery from", paste(sensors, collapse = ", "), "\n")
 
-  landsat8 <- ee$ImageCollection("LANDSAT/LC08/C02/T1_L2")$
-    filterBounds(aoi)$
-    filterDate(start_date, end_date)$
-    filter(ee$Filter$lt("CLOUD_COVER", cloud_cover_threshold))
+  load_sensor <- function(sensor) {
+    ee$ImageCollection(sensor$id)$
+      filterBounds(aoi)$
+      filterDate(start_date, end_date)$
+      filter(ee$Filter$lt("CLOUD_COVER", cloud_cover_threshold))
+  }
+  merge_all <- function(x) Reduce(function(a, b) a$merge(b), x)
 
-  landsat9 <- ee$ImageCollection("LANDSAT/LC09/C02/T1_L2")$
-    filterBounds(aoi)$
-    filterDate(start_date, end_date)$
-    filter(ee$Filter$lt("CLOUD_COVER", cloud_cover_threshold))
-
-  landsat <- landsat8$merge(landsat9)
+  raw <- lapply(LANDSAT_SENSORS[sensors], load_sensor)
+  landsat <- merge_all(raw)
 
   n_images <- landsat$size()$getInfo()
   cat("Found", n_images, "Landsat scenes\n")
@@ -218,7 +223,8 @@ extract_dswe_timeseries <- function(
 
   # Apply DSWE
   cat("Computing DSWE for all images...\n")
-  dswe_collection <- landsat$map(dswe_scene)
+  dswe_collection <- merge_all(Map(function(col, sensor) col$map(dswe_scene(sensor$bands)),
+                                   raw, LANDSAT_SENSORS[sensors]))
 
   # ---------------------------------------------------------------------------
   # Extract Time Series (robust: ONE reduceRegion per image)
@@ -263,6 +269,7 @@ extract_dswe_timeseries <- function(
 
     ee$Feature(NULL, list(
       date = date_str,
+      sensor = image$get("SPACECRAFT_ID"),
       total_pixels = stats$get("valid_sum"),
       valid_frac = ee$Number(stats$get("valid_sum"))$divide(stats$get("all_sum")),
       water_percent = stats$get("water_mean"),
@@ -298,6 +305,7 @@ extract_dswe_timeseries <- function(
 
     data.frame(
       date = as.Date(date_str),
+      sensor = if (is.null(props$sensor)) NA else props$sensor,
       total_pixels = if (is.null(props$total_pixels)) NA else as.numeric(props$total_pixels),
       valid_frac = if (is.null(props$valid_frac)) NA else as.numeric(props$valid_frac),
       water_percent = if (is.null(props$water_percent)) NA else as.numeric(props$water_percent),
